@@ -14,9 +14,9 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from rag_agent.knowledge.advanced_search import bilingual_terms
-from rag_agent.ml.learning import Params, binary_cross_entropy, sigmoid
-from rag_agent.ml.ranking_math import FloatArray
+from rag_agent.retrieval.advanced_search import bilingual_terms
+from rag_agent.ranking.learning import Params, binary_cross_entropy, sigmoid
+from rag_agent.ranking.ranking_math import FloatArray
 
 TokenIds = NDArray[np.int64]
 ROUTES = ("graph", "neural", "both")

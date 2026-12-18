@@ -6,9 +6,9 @@ from math import log2
 
 from langchain_core.documents import Document
 
-from rag_agent.knowledge.advanced_search import bilingual_terms
-from rag_agent.knowledge.critique import concepts, relevance, sentences
-from rag_agent.knowledge.evidence import Passage, safe_text
+from rag_agent.retrieval.advanced_search import bilingual_terms
+from rag_agent.retrieval.critique import concepts, relevance, sentences
+from rag_agent.retrieval.evidence import Passage, safe_text
 
 
 def enabled() -> bool:

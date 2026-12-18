@@ -12,7 +12,7 @@ from langchain_core.documents import Document
 from pydantic import BaseModel, ConfigDict, Field
 
 from rag_agent.config import CHUNK_SIZE, TRAINING_DIR
-from rag_agent.ml.training import Example
+from rag_agent.ranking.training import Example
 
 BENCHMARK_PATH = TRAINING_DIR / "benchmark.json"
 SPLITS = ("train", "validation", "test")

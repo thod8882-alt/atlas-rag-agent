@@ -13,7 +13,7 @@ import numpy as np
 from langchain_core.documents import Document
 from numpy.typing import NDArray
 
-from rag_agent.knowledge.advanced_search import (
+from rag_agent.retrieval.advanced_search import (
     FEATURE_NAMES,
     AdvancedIndex,
     KnowledgeGraph,
@@ -25,7 +25,7 @@ from rag_agent.knowledge.advanced_search import (
     reciprocal_rank_fusion,
     semantic_chunk,
 )
-from rag_agent.ml.benchmark_data import BENCHMARK_PATH, BenchmarkExample, load_benchmark
+from rag_agent.ranking.benchmark_data import BENCHMARK_PATH, BenchmarkExample, load_benchmark
 
 
 def _stub_encoder(texts: list[str]) -> NDArray[np.float32]:
@@ -82,7 +82,7 @@ class BenchmarkTest(unittest.TestCase):
 
 class SearchTest(unittest.TestCase):
     def setUp(self) -> None:
-        encoder = patch("rag_agent.knowledge.search._encode", side_effect=_stub_encoder)
+        encoder = patch("rag_agent.retrieval.search._encode", side_effect=_stub_encoder)
         encoder.start()
         self.addCleanup(encoder.stop)
         self.docs = [

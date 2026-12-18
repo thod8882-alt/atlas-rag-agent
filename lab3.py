@@ -5,8 +5,8 @@ import argparse
 import json
 import sqlite3
 
-from rag_agent.knowledge.library import Library
-from rag_agent.ml import adaptive
+from rag_agent.retrieval.library import Library
+from rag_agent.ranking import adaptive
 
 
 def main() -> None:

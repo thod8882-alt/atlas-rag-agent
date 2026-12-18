@@ -17,15 +17,15 @@ from langchain_core.documents import Document
 from numpy.typing import NDArray
 
 from rag_agent.config import ROOT, TRAINING_DIR
-from rag_agent.knowledge.library import Library
-from rag_agent.ml import neural
-from rag_agent.ml.benchmark_data import BENCHMARK_PATH, load_benchmark
-from rag_agent.ml.experiments import augment
-from rag_agent.ml.learning import sigmoid
-from rag_agent.ml.ranker import save_json
-from rag_agent.ml.ranking_math import FloatArray
-from rag_agent.ml.training import Example
-from rag_agent.ml.transformer import ROUTES, encode, fit, forward, parse_weights, tokens
+from rag_agent.retrieval.library import Library
+from rag_agent.ranking import neural
+from rag_agent.ranking.benchmark_data import BENCHMARK_PATH, load_benchmark
+from rag_agent.ranking.experiments import augment
+from rag_agent.ranking.learning import sigmoid
+from rag_agent.ranking.ranker import save_json
+from rag_agent.ranking.ranking_math import FloatArray
+from rag_agent.ranking.training import Example
+from rag_agent.ranking.transformer import ROUTES, encode, fit, forward, parse_weights, tokens
 
 RUNS = ROOT / "output" / "adaptive"
 BUNDLED = TRAINING_DIR / "adaptive.json"
@@ -206,7 +206,7 @@ def _read(version: str, runs: Path) -> Record:
 
 def train_candidate(*, seed: int = 42, library: Library | None = None,
                     runs: Path = RUNS) -> Record:
-    """The training CLI only publishes candidates under output, never to training/."""
+    """The training CLI only publishes candidates under output, never to ranking_models/."""
     data = build(seed=seed, library=library)
     save_json(_path(data["version"], runs), data)
     _read(data["version"], runs)

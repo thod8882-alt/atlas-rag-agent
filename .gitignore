@@ -19,14 +19,21 @@ output/
 *.key
 
 # Keep local uploads and custom training sets out of new commits.
-data/*
-!data/api.md
-!data/atlas_lab.md
-!data/policy.md
-training/*
-!training/adaptive.json
-!training/atlas.json
-!training/benchmark.json
-!training/neural.json
-!training/neural-metrics.json
-!training/ranker.json
+data/
+training/
+game_guides/*
+!game_guides/minecraft.md
+!game_guides/terraria.md
+!game_guides/stardew_valley.md
+ranking_models/*
+!ranking_models/fixtures/
+ranking_models/fixtures/*
+!ranking_models/fixtures/api.md
+!ranking_models/fixtures/atlas_lab.md
+!ranking_models/fixtures/policy.md
+!ranking_models/adaptive.json
+!ranking_models/atlas.json
+!ranking_models/benchmark.json
+!ranking_models/neural.json
+!ranking_models/neural-metrics.json
+!ranking_models/ranker.json

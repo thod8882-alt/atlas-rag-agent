@@ -12,7 +12,7 @@ from statistics import fmean
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rag_agent.knowledge.library import Library
+    from rag_agent.retrieval.library import Library
 
 
 _FORECAST_HELP = (

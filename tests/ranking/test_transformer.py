@@ -5,7 +5,7 @@ from unittest import TestCase
 
 import numpy as np
 
-from rag_agent.ml import transformer as tr
+from rag_agent.ranking import transformer as tr
 
 
 class TransformerTests(TestCase):

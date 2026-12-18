@@ -10,8 +10,8 @@ from unittest import TestCase
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from rag_agent.ml import learning as ml
-from rag_agent.ml.ranking_math import FloatArray
+from rag_agent.ranking import learning as ml
+from rag_agent.ranking.ranking_math import FloatArray
 
 
 def _sample(n: int, docs: int, seed: int) -> tuple[FloatArray, FloatArray]:

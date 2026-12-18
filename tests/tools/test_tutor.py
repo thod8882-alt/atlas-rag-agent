@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from rag_agent.knowledge.library import Library
+from rag_agent.retrieval.library import Library
 from rag_agent.tools.tutor import teach
 
 

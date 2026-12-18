@@ -9,8 +9,8 @@ import requests
 from langchain_core.documents import Document
 
 from rag_agent.config import CHUNK_OVERLAP, CHUNK_SIZE, DOC_PATHS, DOCS_BASE, LOCAL_EMBEDDING_MODEL
-from rag_agent.knowledge.search import LOCAL_MODELS, LocalIndex
-from rag_agent.ml.neural import MODES, EnhancedStore
+from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.ranking.neural import MODES, EnhancedStore
 
 logger = logging.getLogger(__name__)
 
@@ -30,31 +30,33 @@ def load_local_docs(directory: Path) -> list[Document]:
 
 
 def _article_text(markdown: str) -> str:
-    """Remove the repeated search instructions and index banner from LangChain pages."""
+    """Remove author metadata and code blocks from the Bedrock tutorials."""
     text = markdown.replace("\r\n", "\n")
-    text = re.sub(r"\A---\nagent:\n.*?\n---\n+", "", text, flags=re.DOTALL)
-    return re.sub(r"\A> ## Documentation Index\n(?:>[^\n]*\n)+\n*", "", text)
+    text = re.sub(r"\A---\n.*?\n---\n+", "", text, flags=re.DOTALL)
+    return re.sub(r"^```.*?^```[ \t]*$", "", text, flags=re.MULTILINE | re.DOTALL)
 
 
 def load_web_docs() -> list[Document]:
-    """Fetch the selected public LangChain pages in Markdown format."""
+    """Fetch only the configured Minecraft Bedrock creator guides."""
     docs: list[Document] = []
     for path in DOC_PATHS:
         source = f"{DOCS_BASE.rstrip('/')}/{path.lstrip('/')}"
-        url = f"{source}.md"
         try:
-            response = requests.get(url, timeout=20)
+            response = requests.get(source, timeout=10, allow_redirects=False)
             response.raise_for_status()
+            if response.is_redirect:
+                continue
+            response.encoding = "utf-8"
         except requests.RequestException as exc:
-            logger.warning("Failed to load %s: %s", url, exc)
+            logger.warning("Failed to load %s: %s", source, exc)
             continue
 
         content = _article_text(response.text)
         if not content.strip():
-            logger.warning("Failed to load %s: empty response", url)
+            logger.warning("Failed to load %s: empty response", source)
             continue
         if content.lstrip().lower().startswith(("<!doctype html", "<html")):
-            logger.warning("Failed to load %s: received HTML instead of Markdown", url)
+            logger.warning("Failed to load %s: received HTML instead of Markdown", source)
             continue
         docs.append(Document(page_content=content, metadata={"source": source}))
 

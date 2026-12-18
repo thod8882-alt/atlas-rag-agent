@@ -9,7 +9,7 @@ from langchain_core.documents import Document
 
 from rag_agent.assistant.gemini import generate
 from rag_agent.assistant.coordinator import decompose, respond
-from rag_agent.knowledge.evidence import Passage, safe_text, verify_quote
+from rag_agent.retrieval.evidence import Passage, safe_text, verify_quote
 from rag_agent.tools.calculator import calculate
 from rag_agent.web.monitor import Monitor
 

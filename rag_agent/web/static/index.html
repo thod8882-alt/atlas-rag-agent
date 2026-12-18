@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fafbf8">
-  <title>Atlas 3.0 · Document chat</title>
+  <title>Atlas · Video game guides</title>
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/app.js"></script>
 </head>
@@ -44,7 +44,7 @@
       <button class="icon" id="hideNav" aria-label="Close sidebar" title="Close sidebar"><svg><use href="#s-left"/></svg></button>
     </div>
     <button class="primary" id="newChat"><svg><use href="#s-plus"/></svg>New chat</button>
-    <button id="openLibrary"><svg><use href="#s-books"/></svg>Library<span class="count" id="docCount">–</span></button>
+    <button id="openLibrary"><svg><use href="#s-books"/></svg>Game guides<span class="count" id="docCount">–</span></button>
     <button id="openReview"><svg><use href="#s-review"/></svg>Review answers</button>
     <button id="openMemory"><svg><use href="#s-note"/></svg>Memory</button>
     <button id="openMetrics"><svg><use href="#s-chart"/></svg>Performance</button>
@@ -58,35 +58,35 @@
       <span class="truncate" id="title">New conversation</span>
       <div class="status"><span class="dot"></span><span id="status">Connecting…</span></div>
     </header>
-    <section id="stage" aria-label="Document chat">
+    <section id="stage" aria-label="Video game chat">
       <section id="welcome">
-        <svg class="landscape" aria-hidden="true" viewBox="0 0 188 99">
-          <circle cx="121" cy="31" r="15" fill="#eac27a" stroke="none"/>
-          <path d="M1 74 35 49l10 3 33-35 18 17 8 3 14 17 18-12 18 19 9-2 24 15" fill="#edf4ec"/>
-          <path d="M10 74 36 54l10 4 32-34 15 15 9 3 15 18 20-12 16 18 9-2 16 10
-            M19 74 37 60l9 4 32-33 11 12 11 4 16 19 21-12 15 17 10-2 9 5
-            M28 74l10-8 9 4 31-32 9 10 10 4 17 20 23-12 14 15
-            M38 75l3-2 10 3 27-31 6 8 11 4 16 20 25-11 9 10
-            M58 76l20-24 4 6 10 4 14 16 29-5 4 4
-            M65 77l12-17 4 4 9 3 10 12M72 77l5-10 3 3 8 2 6 7M78 78l2-3 7 4"/>
-          <path d="M13 80q35-3 62 1t71-1l28-1M34 85q25-1 43 1t75-2M63 90q34 4 63 0" opacity=".7"/>
-          <path d="M23 32q5-1 8 3 2-6 9-7m-1-7q4-1 6 2 2-4 6-4"/>
+        <svg class="landscape" aria-hidden="true" viewBox="0 0 192 96">
+          <g stroke="none" shape-rendering="crispEdges">
+            <circle cx="139" cy="33" r="18" fill="#edbe70"/>
+            <path fill="#c2ded0" d="M8 74h8v-8h8v-8h8v-8h8v-8h8v8h8v8h8v8h64v-8h8v-8h8v-8h8v8h8v8h8v8h8v8h8v6H8z"/>
+            <path fill="#80b69e" d="M24 80v-8h16v-6h16v-6h14V34h-3V23h7v6h5v-6h7v11h-3v12h24V34h-3V23h7v6h5v-6h7v11h-3v26h12v6h14v6h20v8z"/>
+            <path fill="currentColor" d="M8 80h176v4H8zm49 4h78v4H57zm14-22h49v18H71zm4-23h4v10h-4zm36 0h4v10h-4zM93 6h3v40h-3z"/>
+            <path fill="#db794b" d="M96 6h22v4h-5v5h5v4H96z"/>
+            <path fill="#fafbf8" d="M86 80V69h4v-4h10v4h4v11z"/>
+            <path id="pine" fill="currentColor" d="M28 80v-7h-8v-5h4v-6h3v-6h6v6h3v6h4v5h-8v7z"/>
+            <use href="#pine" x="20" y="-5"/><use href="#pine" x="118" y="-4"/><use href="#pine" x="134"/>
+          </g>
         </svg>
-        <h1>What would you like to know?</h1>
-        <p id="intro">Ask a question and check the sources behind the answer.</p>
+        <h1>What are you playing?</h1>
+        <p id="intro">Ask about crafting, survival or farming and see the guide behind each answer.</p>
       </section>
       <div id="thread" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
       <div id="composeArea">
         <div id="error" class="error" role="alert" hidden></div>
         <form id="composer">
           <label class="sr" for="question">Your question</label>
-          <textarea rows="2" id="question" maxlength="2000" placeholder="Ask about your documents…" aria-describedby="privacy" required></textarea>
+          <textarea rows="2" id="question" maxlength="2000" placeholder="Ask about a game, item or quest…" aria-describedby="privacy" required></textarea>
           <div class="tools">
             <label class="select">
               <svg><use id="sourceIcon" href="#s-books"/></svg>
               <select id="source" aria-label="Search source">
-                <option value="local">Local library</option>
-                <option value="web">LangChain web</option>
+                <option value="local">Local guides</option>
+                <option value="web">Bedrock add-ons</option>
               </select>
               <svg><use href="#s-down"/></svg>
             </label>
@@ -96,7 +96,7 @@
               <select id="ranking" aria-label="Search ranking" aria-describedby="rankHelp"></select>
               <svg aria-hidden="true"><use href="#s-down"/></svg>
             </label>
-            <button type="button" class="icon" id="attach" title="Open library to upload documents" aria-label="Add documents to library"><svg><use href="#s-paperclip"/></svg></button>
+            <button type="button" class="icon" id="attach" title="Upload a game guide" aria-label="Add a game guide"><svg><use href="#s-paperclip"/></svg></button>
             <span id="hint">Shift + Enter for a new line</span>
             <button class="primary icon" type="submit" id="send" title="Send question (Enter)" aria-label="Send question" disabled><svg><use href="#s-send"/></svg></button>
           </div>
@@ -153,8 +153,8 @@
     <form id="memoryForm">
       <label for="noteScope">Use in</label>
       <select id="noteScope">
-        <option value="local">Local library</option>
-        <option value="web">LangChain web</option>
+        <option value="local">Local guides</option>
+        <option value="web">Bedrock add-ons</option>
       </select>
       <label for="note">New note</label>
       <textarea id="note" maxlength="400" rows="3" required aria-describedby="memoryInfo" placeholder="Add context you want Atlas to remember…"></textarea>
@@ -175,20 +175,20 @@
   </dialog>
   <dialog id="library" aria-labelledby="libraryTitle">
     <div class="dialog-head">
-      <h2 id="libraryTitle">Local library</h2>
+      <h2 id="libraryTitle">Local guides</h2>
       <button class="icon" data-close aria-label="Close library"><svg><use href="#s-close"/></svg></button>
     </div>
-    <p>Files stay on this device. If Gemini is configured, it may receive your question and relevant excerpts. Only add files you have permission to use.</p>
+    <p>For a new game, include “Game guide” and its title in the text. Files stay on this device. If Gemini is configured, it may receive your question and relevant excerpts. Only add files you have permission to use.</p>
     <button id="dropzone">
       <svg><use href="#s-upload"/></svg>
       <strong>Choose a file or drop it here</strong>
-      <small>PDF, DOCX, TXT, MD or CSV · Up to 5 MiB and 200,000 characters per file</small>
+      <small>PDF, DOCX, TXT or MD · Up to 5 MiB and 200,000 characters per file</small>
     </button>
-    <input type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv" hidden>
+    <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden>
     <p id="libraryFeedback" role="status" hidden></p>
     <h3 class="eyebrow" id="docHeading">Documents</h3>
     <div id="documents"></div>
-    <button class="primary" id="useLibrary">Ask the library</button>
+    <button class="primary" id="useLibrary">Ask about these games</button>
   </dialog>
   <dialog id="viewer" aria-labelledby="fileTitle">
     <div class="dialog-head">

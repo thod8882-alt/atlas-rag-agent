@@ -5,7 +5,7 @@ const question = byId('question');
 const source = byId('source');
 const ranking = byId('ranking');
 const rankNames = { trained: 'Trained search', standard: 'Standard search', advanced: 'Advanced search', neural: 'Neural search' };
-const rankingChoices = { local: 'trained', web: 'standard' };
+const rankingChoices = { local: 'standard', web: 'standard' };
 // Preserve only search preferences across reloads, without saving chat data in the browser.
 for (const scope of Object.keys(rankingChoices)) {
   try {
@@ -86,7 +86,7 @@ async function api(path, method = 'GET', data) {
 }
 
 const isCSV = name => /\.csv$/i.test(name);
-const searchable = doc => !isCSV(doc.name);
+const searchable = doc => doc.searchable !== false && !isCSV(doc.name);
 const needsDocument = () => source.value === 'local' && !state.documents.some(searchable);
 
 function syncControls() {
@@ -154,23 +154,21 @@ function renderSource() {
   byId('privacy').textContent = (web ? 'Atlas downloads public guides. ' : '') +
     (state.ready ? 'Gemini may receive your question and relevant passages. Notes and chat history stay local.' :
       'Atlas answers locally. Check the cited text.');
-  byId('intro').textContent = web ? 'Explore the LangChain guides with links to the original pages.' :
-    count ? 'Search ' + count + ' local document' + (count === 1 ? '' : 's') + ' and get answers with sources.' :
-      'Add a document to start asking questions about your library.';
+  byId('intro').textContent = web ? 'Explore Minecraft Bedrock add-ons with Microsoft’s creator guides.' :
+    count ? 'Ask about crafting, survival or farming. Open a citation to read the guide.' :
+      'Add a game guide to start asking questions.';
   question.placeholder = commandsOnly ? 'Enter /help to see commands…' :
-    currentId ? 'Ask a follow-up…' : web ? 'Ask about LangChain…' : 'Ask about your documents…';
+    currentId ? 'Ask a follow-up…' : web ? 'Ask about Minecraft add-ons…' : 'Ask about a game, item or quest…';
   const examples = commandsOnly ? [
     ['books', '/help'],
-    ['code', '/forecast 10,12,14,16,18,20 steps=3'],
-    ['archive', '/tutor linear algebra'],
   ] : web ? [
-    ['web', 'How do Deep Agents use subagents?'],
-    ['code', 'How can I stream tool results?'],
-    ['books', 'How does RAG work in Deep Agents?'],
+    ['web', 'What is a behavior pack?'],
+    ['code', 'Which pack changes appearance?'],
+    ['books', 'What packs add new entity types?'],
   ] : [
-    ['archive', 'What is the Atlas archive room code?', 'atlas_lab.md'],
-    ['code', 'What is the demo API timeout?', 'api.md'],
-    ['shield', 'Can I upload personal records?', 'policy.md'],
+    ['shield', 'How do I craft a bed in Minecraft?', 'minecraft.md'],
+    ['books', 'How long do parsnips take to grow in Stardew Valley?', 'stardew_valley.md'],
+    ['archive', 'How do I make a Work Bench in Terraria?', 'terraria.md'],
   ];
   byId('suggestions').replaceChildren();
   for (const [symbol, text, file] of examples) {
@@ -184,7 +182,7 @@ function renderSource() {
     el.title = 'Use this question';
     byId('suggestions').append(el);
   }
-  showMessage('error', commandsOnly ? 'Add a document to search or use /help to see commands.' : '');
+  showMessage('error', commandsOnly ? 'Add a game guide to search or use /help to see commands.' : '');
   syncControls();
 }
 
@@ -391,7 +389,7 @@ async function send(event) {
   showMessage('error', '');
   enterThread(currentId ? byId('title').textContent : prompt);
   const user = message({role: 'user', content: prompt});
-  const loading = node('div', 'message pending', source.value === 'web' ? 'Checking LangChain documentation…' : 'Checking the local library…');
+  const loading = node('div', 'message pending', source.value === 'web' ? 'Checking Minecraft creator guides…' : 'Checking the local library…');
   thread.append(user, loading);
   thread.scrollTop = thread.scrollHeight;
   try {
@@ -433,7 +431,7 @@ function renderDocuments() {
     const open = button(doc.name, () => preview(doc.name), '', 'file');
     const title = node('span', 'truncate', doc.name);
     title.append(node('small', '', (doc.removable ? 'Uploaded' : 'Built-in') + ' · ' + sizeLabel(doc.size) +
-      (isCSV(doc.name) ? ' · Analysis only' : '')));
+      (searchable(doc) ? '' : ' · Excluded from game search')));
     open.append(title);
     row.append(open);
     if (doc.removable) row.append(button('Delete ' + doc.name, () => confirmDelete(doc, 'documents'), 'icon remove', 'trash'));
@@ -464,7 +462,7 @@ async function preview(name) {
 async function upload(file) {
   if (!file || uploading) return;
   if (file.size > 5 * 1024 * 1024) return showMessage('libraryFeedback', 'Choose a file no larger than 5 MiB.', true);
-  if (!/\.(md|pdf|txt|docx|csv)$/i.test(file.name)) return showMessage('libraryFeedback', 'Choose a PDF, DOCX, TXT, Markdown or CSV file.', true);
+  if (!/\.(md|pdf|txt|docx)$/i.test(file.name)) return showMessage('libraryFeedback', 'Choose a PDF, DOCX, TXT or Markdown file.', true);
   const form = new FormData();
   form.append('file', file);
   showMessage('libraryFeedback', 'Adding ' + file.name + '…');
@@ -474,8 +472,10 @@ async function upload(file) {
   try {
     await api('documents', 'POST', form);
     await refresh();
-    showMessage('libraryFeedback', file.name + (isCSV(file.name) ?
-      ' is ready for /forecast and /simulate. CSV files stay out of document search.' : ' is ready to search.'));
+    const added = state.documents.find(doc => doc.name === file.name);
+    showMessage('libraryFeedback', added && !searchable(added) ?
+      'Saved but excluded from search. Include “Game guide” and the game title in the text.' :
+      file.name + ' added to your library.');
   } catch (err) {
     showMessage('libraryFeedback', err.message, true);
   } finally {
@@ -576,7 +576,7 @@ const review = byId('review');
 const feedback = byId('feedback');
 const feedbackForm = byId('feedbackForm');
 const correction = byId('correction');
-const scopeName = value => value === 'web' ? 'LangChain web' : 'Local library';
+const scopeName = value => value === 'web' ? 'Bedrock add-ons' : 'Local guides';
 let reviewOffset = 0;
 
 async function loadQueue(offset = 0) {

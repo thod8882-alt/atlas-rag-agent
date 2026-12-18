@@ -12,9 +12,9 @@ import numpy as np
 from langchain_core.documents import Document
 from pydantic import BaseModel, ConfigDict, Field
 
-from rag_agent.config import CHUNK_SIZE, DATA_DIR, TOP_K
-from rag_agent.knowledge.search import LocalIndex
-from rag_agent.ml.ranking_math import FloatArray, fit_weights
+from rag_agent.config import CHUNK_SIZE, FIXTURES_DIR, TOP_K
+from rag_agent.retrieval.search import LocalIndex
+from rag_agent.ranking.ranking_math import FloatArray, fit_weights
 
 # Do not read the user's library or silently pick up newly added data files.
 SAMPLES = {
@@ -60,7 +60,7 @@ def load_dataset(path: Path) -> Dataset:
     for name in raw.samples:
         if name not in SAMPLES or name in corpus:
             raise ValueError("Choose distinct names from the three fictional sample files.")
-        source = DATA_DIR / name
+        source = FIXTURES_DIR / name
         if source.is_symlink():
             raise ValueError("Sample files cannot be symlinks.")
         text = source.read_text(encoding="utf-8")

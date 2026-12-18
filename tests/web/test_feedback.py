@@ -9,7 +9,7 @@ import numpy as np
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from rag_agent.knowledge.library import Library
+from rag_agent.retrieval.library import Library
 from rag_agent.web.feedback import approved_examples, memory_context, register_feedback
 
 
@@ -97,7 +97,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/memory", json=note).status_code, 409)
         self.assertEqual(self.client.post("/api/memory", json={**note, "text": "x" * 401}).status_code, 422)
         self.assertEqual(memory_context(self.store, "apple", "web"), [])
-        with patch("rag_agent.knowledge.search._encode", side_effect=ValueError("No embedding model")):
+        with patch("rag_agent.retrieval.search._encode", side_effect=ValueError("No embedding model")):
             self.assertEqual(memory_context(self.store, "apple", "local"), [note["text"]])
             self.assertEqual(memory_context(self.store, "unrelated", "local"), [])
         self.assertEqual(self.client.delete("/api/memory/" + key).status_code, 200)
@@ -109,7 +109,7 @@ class FeedbackTests(unittest.TestCase):
         def encode(texts: list[str]) -> np.ndarray:
             return np.array([[0, 1] if text == "chair" else [1, 0] for text in texts], dtype=np.float32)
 
-        with patch("rag_agent.knowledge.search._encode", side_effect=encode):
+        with patch("rag_agent.retrieval.search._encode", side_effect=encode):
             notes = memory_context(self.store, "fruit", "local")
             self.assertEqual(len(notes), 2)
             self.assertNotIn("chair", notes)

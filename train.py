@@ -7,9 +7,9 @@ from typing import Any
 import numpy as np
 
 from rag_agent.config import MODEL_REVISION, RANKER_PATH, ROOT, TOP_K, TRAINING_DIR
-from rag_agent.knowledge.search import LOCAL_MODELS, LocalIndex
-from rag_agent.ml.ranker import FEATURES, FORMAT, save_json
-from rag_agent.ml.training import evaluate_index, load_dataset, train_weights
+from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.ranking.ranker import FEATURES, FORMAT, save_json
+from rag_agent.ranking.training import evaluate_index, load_dataset, train_weights
 
 REPORT = ROOT / "output" / "ranking-metrics.json"
 

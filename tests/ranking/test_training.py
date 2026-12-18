@@ -15,10 +15,10 @@ from fastapi.testclient import TestClient
 from numpy.typing import NDArray
 
 from rag_agent.config import TRAINING_DIR
-from rag_agent.knowledge.library import Library
-from rag_agent.knowledge.search import LOCAL_MODELS, LocalIndex
-from rag_agent.ml.ranker import load_weights, save_json
-from rag_agent.ml.training import load_dataset, retrieval_metrics
+from rag_agent.retrieval.library import Library
+from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.ranking.ranker import load_weights, save_json
+from rag_agent.ranking.training import load_dataset, retrieval_metrics
 from rag_agent.web import server
 from train import train
 
@@ -48,7 +48,7 @@ class TrainingTest(unittest.TestCase):
         save_json(self.dataset, self.data)
 
     def fit(self) -> dict[str, Any]:
-        with patch("rag_agent.knowledge.search._encode", side_effect=encode), redirect_stdout(io.StringIO()):
+        with patch("rag_agent.retrieval.search._encode", side_effect=encode), redirect_stdout(io.StringIO()):
             return train(self.dataset, steps=5, weights_path=self.model, report_path=self.report)
 
     def test_bundled_dataset(self) -> None:
@@ -92,8 +92,8 @@ class TrainingTest(unittest.TestCase):
     def test_vector_cache_still_uses_new_weights(self) -> None:
         docs = load_dataset(self.dataset).docs
         cache = self.root / "test.npz"
-        with (patch("rag_agent.knowledge.search._encode", side_effect=encode),
-              patch("rag_agent.knowledge.search.load_weights", side_effect=[
+        with (patch("rag_agent.retrieval.search._encode", side_effect=encode),
+              patch("rag_agent.retrieval.search.load_weights", side_effect=[
                   np.array([1.0, 0, 0]), np.array([0, 0, 1.0]),
               ])):
             first = LocalIndex(docs, "local-trained", cache)

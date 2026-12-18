@@ -14,8 +14,8 @@ from langchain_core.documents import Document
 from numpy.typing import ArrayLike
 
 from rag_agent.config import CHUNK_SIZE
-from rag_agent.knowledge import search
-from rag_agent.ml.ranking_math import BM25, FloatArray
+from rag_agent.retrieval import search
+from rag_agent.ranking.ranking_math import BM25, FloatArray
 
 FEATURE_NAMES = ("tfidf", "bm25", "semantic", "bilingual", "expanded", "coverage", "rrf", "graph")
 
@@ -23,6 +23,26 @@ FEATURE_NAMES = ("tfidf", "bm25", "semantic", "bilingual", "expanded", "coverage
 # multi-word concepts before removing stop words. Both languages use the same
 # frozen encoder on the aligned text, including documents written in Vietnamese.
 _LEXICON = {
+    "craft": "crafting|crafted|chế tạo|công thức",
+    "bed": "beds|giường",
+    "torch": "torches|đuốc",
+    "furnace": "furnaces|lò nung",
+    "wool": "len|lông cừu",
+    "plank": "planks|ván gỗ",
+    "pickaxe": "pickaxes|cuốc chim",
+    "workbench": "work bench|bàn làm việc",
+    "housing": "house|houses|nhà ở",
+    "parsnip": "parsnips|củ cải|củ cải vàng",
+    "grow": "grows|growing|growth|phát triển|lớn",
+    "harvest": "harvesting|thu hoạch",
+    "water": "watering|waters|tưới|tưới nước",
+    "crop": "crops|cây trồng",
+    "sprinkler": "sprinklers|vòi phun nước|vòi tưới",
+    "rain": "rainy|raining|rains|trời mưa|mưa",
+    "night": "nights|đêm",
+    "survive": "survival|sống sót|sinh tồn",
+    "respawn": "hồi sinh",
+    "pack": "packs",
     "archive": "records room|archives|phòng lưu trữ|phòng hồ sơ|kho lưu trữ",
     "studio": "recording room|audio room|sound studio|phòng thu âm|phòng thu|phòng ghi âm",
     "recording": "thu âm|ghi âm",
@@ -132,6 +152,7 @@ _LEXICON = {
 }
 
 _RELATED = {
+    "workbench": "work bench",
     "archive": "records", "recording": "studio", "open": "hours", "close": "hours",
     "coordinator": "coordinates", "booking": "bookings", "health": "status",
     "timeout": "request", "server": "service", "endpoint": "api", "failed": "failure",

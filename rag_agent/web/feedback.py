@@ -16,9 +16,9 @@ from langchain_core.documents import Document
 from pydantic import BaseModel, ConfigDict, Field
 
 from rag_agent.config import DOC_PATHS, DOCS_BASE
-from rag_agent.knowledge.library import Library
-from rag_agent.knowledge.search import STOP_WORDS, LocalIndex
-from rag_agent.ml.training import Example
+from rag_agent.retrieval.library import Library
+from rag_agent.retrieval.search import STOP_WORDS, LocalIndex
+from rag_agent.ranking.training import Example
 
 
 class Feedback(BaseModel):

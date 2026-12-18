@@ -21,8 +21,8 @@ from starlette.middleware.base import RequestResponseEndpoint
 from rag_agent.assistant import gemini
 from rag_agent.assistant.chat import answer_question, invalidate_local_index
 from rag_agent.config import LOCAL_EMBEDDING_MODEL
-from rag_agent.knowledge.library import MAX_UPLOAD_BYTES, Library
-from rag_agent.ml.ranker import trained_ready
+from rag_agent.retrieval.library import MAX_UPLOAD_BYTES, Library
+from rag_agent.ranking.ranker import trained_ready
 from rag_agent.web.feedback import register_feedback
 from rag_agent.web.monitor import Monitor
 
@@ -152,12 +152,12 @@ def create_app(library: Library | None = None) -> FastAPI:
 
     @app.get("/api/metrics")
     def metrics() -> dict[str, Any]:
-        from rag_agent.ml.neural import benchmark_summary
+        from rag_agent.ranking.neural import benchmark_summary
         return {**monitor.snapshot(), "benchmark": benchmark_summary()}
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:
-        from rag_agent.ml.neural import readiness
+        from rag_agent.ranking.neural import readiness
         advanced, neural = readiness()
         return {
             "csrf": csrf,
@@ -226,7 +226,7 @@ def create_app(library: Library | None = None) -> FastAPI:
 
     def run_turn(data: Question) -> dict[str, Any]:
         if data.ranking is not None:
-            from rag_agent.ml.neural import readiness
+            from rag_agent.ranking.neural import readiness
             advanced, neural = readiness()
             if data.trained is not None:
                 raise HTTPException(400, "Choose one search mode.")

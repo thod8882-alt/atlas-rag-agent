@@ -5,10 +5,10 @@ import argparse
 import json
 from typing import Any
 
-from rag_agent.knowledge.library import Library
-from rag_agent.knowledge.search import LOCAL_MODELS
-from rag_agent.ml.experiments import compare_reranking, exam, train_candidate
-from rag_agent.ml.neural import MODES, RUNS, active_checkpoint, file_for, read_checkpoint, select, selection
+from rag_agent.retrieval.library import Library
+from rag_agent.retrieval.search import LOCAL_MODELS
+from rag_agent.ranking.experiments import compare_reranking, exam, train_candidate
+from rag_agent.ranking.neural import MODES, RUNS, active_checkpoint, file_for, read_checkpoint, select, selection
 
 
 def display(report: dict[str, Any]) -> None:

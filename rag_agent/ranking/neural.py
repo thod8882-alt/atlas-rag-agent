@@ -14,10 +14,10 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.vectorstores import VectorStore
 
 from rag_agent.config import MODEL_REVISION, ROOT, TRAINING_DIR, encoder_ready
-from rag_agent.knowledge.advanced_search import FEATURE_NAMES, AdvancedIndex
-from rag_agent.knowledge.evidence import applicable, safe_text
-from rag_agent.ml.learning import infer
-from rag_agent.ml.ranker import save_json
+from rag_agent.retrieval.advanced_search import FEATURE_NAMES, AdvancedIndex
+from rag_agent.retrieval.evidence import applicable, safe_text
+from rag_agent.ranking.learning import infer
+from rag_agent.ranking.ranker import save_json
 
 MODES = ("local-advanced", "local-neural")
 RUNS = ROOT / "output" / "runs"

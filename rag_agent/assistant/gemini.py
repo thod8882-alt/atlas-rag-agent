@@ -8,7 +8,7 @@ from typing import Any
 import requests
 
 from rag_agent.config import DEFAULT_GEMINI_MODEL
-from rag_agent.knowledge.evidence import contains_secret
+from rag_agent.retrieval.evidence import contains_secret
 from rag_agent.web.monitor import usage
 
 
@@ -24,7 +24,7 @@ def model_name() -> str:
 
 
 def generate(content: str, *, system: str = "") -> str:
-    """Request JSON evidence for a system prompt, plain text for the CLI baseline."""
+    """Request JSON evidence when a system prompt is provided."""
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise ValueError("Set GEMINI_API_KEY in .env to use Gemini.")

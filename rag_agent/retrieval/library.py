@@ -17,6 +17,7 @@ from zipfile import ZipFile
 from langchain_core.documents import Document
 
 from rag_agent.config import DATA_DIR, ROOT
+from rag_agent.retrieval.games import is_game_guide
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 200_000
@@ -152,7 +153,7 @@ class Library:
                 continue
             key = _name_key(path.name)
             if key in files:
-                raise ValueError(f"Duplicate source name in data folder: {path.name}")
+                raise ValueError(f"Duplicate source name in game guides: {path.name}")
             files[key] = path
         return files
 
@@ -185,8 +186,9 @@ class Library:
             for key, path in self._builtins().items()
         ]
         with self._connect() as db:
-            for row in db.execute("SELECT id, name, size FROM uploads ORDER BY name_key"):
-                rows.append({**dict(row), "removable": True})
+            for row in db.execute("SELECT id, name, size, body FROM uploads ORDER BY name_key"):
+                rows.append({"id": row["id"], "name": row["name"], "size": row["size"], "removable": True,
+                             "searchable": is_game_guide(row["name"], row["body"])})
         return rows
 
     def document_text(self, name: str) -> str:

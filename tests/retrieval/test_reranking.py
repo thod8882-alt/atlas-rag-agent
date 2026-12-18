@@ -10,10 +10,10 @@ from langchain_core.documents import Document
 from langchain_core.vectorstores import VectorStore
 
 from rag_agent.assistant.coordinator import respond
-from rag_agent.knowledge.indexing import build_vector_store
-from rag_agent.knowledge.reranking import candidate_limit, rerank
-from rag_agent.knowledge.retrieval import retrieve
-from rag_agent.ml.experiments import compare_reranking
+from rag_agent.retrieval.indexing import build_vector_store
+from rag_agent.retrieval.reranking import candidate_limit, rerank
+from rag_agent.retrieval.cli_search import retrieve
+from rag_agent.ranking.experiments import compare_reranking
 
 
 def _doc(source: str, text: str) -> Document:

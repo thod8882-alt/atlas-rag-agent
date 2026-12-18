@@ -10,12 +10,13 @@ from typing import Any
 from langchain_core.documents import Document
 
 from rag_agent.assistant.coordinator import decompose
-from rag_agent.knowledge.advanced_search import expand_query
-from rag_agent.knowledge.critique import concepts, conflict, discrepancy, relevance, review, sentences
-from rag_agent.knowledge.evidence import Passage, passages, verify_quote
-from rag_agent.knowledge.reranking import candidate_limit, enabled, rerank
-from rag_agent.knowledge.search import LocalIndex
-from rag_agent.ml.neural import EnhancedStore
+from rag_agent.retrieval.advanced_search import expand_query
+from rag_agent.retrieval.critique import concepts, conflict, discrepancy, relevance, review, sentences
+from rag_agent.retrieval.evidence import Passage, passages, verify_quote
+from rag_agent.retrieval.games import game_question
+from rag_agent.retrieval.reranking import candidate_limit, enabled, rerank
+from rag_agent.retrieval.search import LocalIndex
+from rag_agent.ranking.neural import EnhancedStore
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class Vote:
 
 def _advice(question: str) -> dict[str, Any]:
     try:
-        from rag_agent.ml.adaptive import advice
+        from rag_agent.ranking.adaptive import advice
         return advice(question)
     except (ImportError, ValueError, OSError):
         return {"route": "both", "available": False}
@@ -204,8 +205,15 @@ def report(store: EnhancedStore, question: str, mode: str = "research") -> dict[
     sections: list[str] = []
     sources: list[str] = []
     record: list[dict[str, Any]] = []
+    prior: list[dict[str, str]] = []
     for i, topic in enumerate(topics, 1):
-        lines, refs, diagnostics = workers.investigate(topic, mode)
+        scoped, clarification = game_question(topic, prior)
+        prior.append({"role": "user", "content": topic})
+        if clarification:
+            lines, refs = [clarification], []
+            diagnostics = {"supported": False, "reformulated": False, "conflict": False, "compared": 0}
+        else:
+            lines, refs, diagnostics = workers.investigate(scoped, mode)
         heading = f"{i}. {topic}" if len(topics) > 1 else ""
         sections.append("\n".join(([heading] if heading else []) + lines))
         sources.extend(refs)

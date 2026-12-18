@@ -17,11 +17,11 @@ from fastapi.testclient import TestClient
 from langchain_core.documents import Document
 
 import lab3
-from rag_agent.knowledge.library import Library
-from rag_agent.ml import adaptive, neural
-from rag_agent.ml.ranker import save_json
-from rag_agent.ml.training import Example
-from rag_agent.ml.transformer import HEADS, ROUTES
+from rag_agent.retrieval.library import Library
+from rag_agent.ranking import adaptive, neural
+from rag_agent.ranking.ranker import save_json
+from rag_agent.ranking.training import Example
+from rag_agent.ranking.transformer import HEADS, ROUTES
 from rag_agent.web.feedback import register_feedback
 
 
@@ -71,7 +71,7 @@ class AdaptiveTests(TestCase):
 
     def test_bundled_inspection_is_numeric_and_standalone(self) -> None:
         q = "When does the archive open?"
-        with patch("rag_agent.knowledge.search._encode", side_effect=AssertionError("no encoder required")):
+        with patch("rag_agent.retrieval.search._encode", side_effect=AssertionError("no encoder required")):
             report = adaptive.inspect(q, runs=self.runs)
             decision = adaptive.advice(q, runs=self.runs)
         heads = np.asarray(report["cls_attention"])

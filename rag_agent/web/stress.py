@@ -14,9 +14,9 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from rag_agent.config import ROOT
-from rag_agent.knowledge.indexing import build_vector_store
-from rag_agent.knowledge.library import Library
-from rag_agent.ml.ranker import save_json
+from rag_agent.retrieval.indexing import build_vector_store
+from rag_agent.retrieval.library import Library
+from rag_agent.ranking.ranker import save_json
 from rag_agent.web import server
 
 WORKERS = 4
@@ -102,7 +102,7 @@ def _run(folder: Path) -> dict[str, Any]:
     with (
         patch.object(server, "os", SimpleNamespace(getenv=dict[str, str]().get)),
         patch.object(server, "trained_ready", return_value=False),
-        patch("rag_agent.ml.neural.readiness", return_value=(False, False)),
+        patch("rag_agent.ranking.neural.readiness", return_value=(False, False)),
         TestClient(server.create_app(library), base_url="http://localhost") as client,
     ):
 

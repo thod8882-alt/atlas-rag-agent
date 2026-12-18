@@ -8,11 +8,12 @@ from typing import Any
 from rag_agent.assistant import gemini
 from rag_agent.assistant.coordinator import respond
 from rag_agent.config import LOCAL_EMBEDDING_MODEL
-from rag_agent.knowledge.advanced_search import semantic_chunk
-from rag_agent.knowledge.evidence import contains_secret
-from rag_agent.knowledge.indexing import build_vector_store, load_web_docs, split_docs
-from rag_agent.knowledge.library import Library
-from rag_agent.ml.neural import MODES
+from rag_agent.retrieval.advanced_search import semantic_chunk
+from rag_agent.retrieval.evidence import contains_secret
+from rag_agent.retrieval.games import game_guides
+from rag_agent.retrieval.indexing import build_vector_store, load_web_docs, split_docs
+from rag_agent.retrieval.library import Library
+from rag_agent.ranking.neural import MODES
 from rag_agent.web.feedback import memory_context
 
 
@@ -51,16 +52,17 @@ def answer_question(
             return {**command, "chat_id": saved_id, "elapsed": round(perf_counter() - start, 3),
                     "search": "local-command"}
     history = library.history(chat_id) if chat_id else []
-    # Keep local-only tutoring and data analysis out of later provider requests.
+    # Commands are separate from ordinary game questions.
     history = [msg for i in range(0, len(history) - 1, 2)
                if not history[i]["content"].startswith("/") for msg in history[i:i + 2]]
     docs = library.documents() if source == "local" else load_web_docs()
+    docs = game_guides(docs)
     if not docs:
-        raise ValueError("Add a document before asking a question.")
+        raise ValueError("Add a video game guide with a Game guide heading.")
     advanced = model in MODES
     chunks = semantic_chunk(docs) if advanced else split_docs(docs)
     store = build_vector_store(chunks, cache_file=path, model=model)
     notes = memory_context(library, question, source) if advanced else []
-    reply = respond(store, question, history=history, notes=notes, offline=not gemini.configured())
+    reply = respond(store, question, history=history, notes=notes, game_chat=True, offline=not gemini.configured())
     saved_id = library.save_turn(chat_id, question, reply["answer"], reply["sources"], source=source)
     return {**reply, "chat_id": saved_id, "elapsed": round(perf_counter() - start, 3), "search": model}

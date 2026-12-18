@@ -12,17 +12,17 @@ from typing import Any
 import numpy as np
 from langchain_core.documents import Document
 
-from rag_agent.knowledge.advanced_search import AdvancedIndex
-from rag_agent.knowledge.evidence import applicable
-from rag_agent.knowledge.library import Library
-from rag_agent.knowledge.reranking import candidate_limit, enabled, rerank
-from rag_agent.knowledge.search import LOCAL_MODELS, LocalIndex
-from rag_agent.ml.benchmark_data import BENCHMARK_PATH, load_benchmark
-from rag_agent.ml.learning import calibrated_threshold, fit_model, infer
-from rag_agent.ml.neural import BUNDLED, RUNS, EnhancedStore, eligible, make_checkpoint, read_checkpoint
-from rag_agent.ml.ranker import save_json
-from rag_agent.ml.ranking_math import FloatArray
-from rag_agent.ml.training import Example, retrieval_metrics
+from rag_agent.retrieval.advanced_search import AdvancedIndex
+from rag_agent.retrieval.evidence import applicable
+from rag_agent.retrieval.library import Library
+from rag_agent.retrieval.reranking import candidate_limit, enabled, rerank
+from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.ranking.benchmark_data import BENCHMARK_PATH, load_benchmark
+from rag_agent.ranking.learning import calibrated_threshold, fit_model, infer
+from rag_agent.ranking.neural import BUNDLED, RUNS, EnhancedStore, eligible, make_checkpoint, read_checkpoint
+from rag_agent.ranking.ranker import save_json
+from rag_agent.ranking.ranking_math import FloatArray
+from rag_agent.ranking.training import Example, retrieval_metrics
 
 
 def canonical(s: str) -> str:
@@ -45,7 +45,7 @@ def augment(docs: list[Document], splits: dict[str, list[Example]], library: Lib
             raise ValueError("A feedback source name collides with different benchmark content.")
         if name not in indexed:
             # A correction names a file, not a passage. Select a matching span for long files.
-            from rag_agent.knowledge.advanced_search import semantic_chunk
+            from rag_agent.retrieval.advanced_search import semantic_chunk
 
             chunks = semantic_chunk([Document(page_content=passage, metadata={"source": name})])
             if len(chunks) > 1:

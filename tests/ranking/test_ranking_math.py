@@ -6,7 +6,7 @@ from unittest import TestCase
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from rag_agent.ml.ranking_math import BM25, cosine_similarity, fit_weights, loss_and_gradient, softmax
+from rag_agent.ranking.ranking_math import BM25, cosine_similarity, fit_weights, loss_and_gradient, softmax
 
 
 class RetrievalMathTests(TestCase):

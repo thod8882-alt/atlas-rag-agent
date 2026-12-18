@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-from rag_agent.ml.ranking_math import FloatArray
+from rag_agent.ranking.ranking_math import FloatArray
 
 Params = dict[str, FloatArray]
 Record = dict[str, Any]

@@ -6,12 +6,12 @@ import sys
 
 from rag_agent.config import DATA_DIR, LOCAL_EMBEDDING_MODEL, ROOT, TOP_K
 
-DEFAULT_QUESTION = "What is the code of the fictional Atlas lab's archive room?"
+DEFAULT_QUESTION = "How do I craft a bed in Minecraft?"
 
 
 def doctor() -> int:
     print("Python:", sys.version.split()[0])
-    print("Sample files:", len(list(DATA_DIR.glob("*.md"))))
+    print("Game guides:", len(list(DATA_DIR.glob("*.md"))))
     modules = ["dotenv", "langchain_core", "langchain_text_splitters", "requests",
                "numpy", "pypdf", "fastapi", "uvicorn", "python_multipart"]
     missing = [name for name in modules if importlib.util.find_spec(name) is None]
@@ -34,7 +34,7 @@ def doctor() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", choices=["check", "load", "split", "index", "search", "baseline", "agent", "chat", "offline", "research"],
+    parser.add_argument("--stage", choices=["check", "load", "split", "index", "search", "agent", "chat", "offline", "research"],
                         default="check")
     parser.add_argument("--source", choices=["local", "web"], default="local")
     parser.add_argument("--question", default=None)
@@ -46,11 +46,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.stage == "check":
         return doctor()
-    if args.stage in ("search", "baseline", "agent", "offline", "research") and args.question is not None and not args.question.strip():
+    if args.stage in ("search", "agent", "offline", "research") and args.question is not None and not args.question.strip():
         parser.error("--question must not be blank.")
 
     question = args.question or (DEFAULT_QUESTION if args.source == "local"
-                                 else "How do I stream intermediate tool results from a subagent?")
+                                 else "What is a behavior pack?")
     try:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
@@ -59,17 +59,17 @@ def main() -> int:
         if args.no_rerank:
             os.environ["ATLAS_RERANK"] = "false"
         from rag_agent.assistant import gemini
-        from rag_agent.knowledge.indexing import (
+        from rag_agent.retrieval.indexing import (
             build_vector_store,
             load_local_docs,
             load_web_docs,
             split_docs,
         )
-        from rag_agent.knowledge.retrieval import retrieve
+        from rag_agent.retrieval.cli_search import retrieve
 
         if args.stage == "research" or (args.stage in {"offline", "agent"} and question.strip().startswith("/")):
             from rag_agent.assistant.commands import command_reply
-            from rag_agent.knowledge.library import Library
+            from rag_agent.retrieval.library import Library
             prompt = question.strip()
             if args.stage == "research" and not prompt.startswith("/"):
                 prompt = "/research " + prompt
@@ -81,17 +81,14 @@ def main() -> int:
                 return 0
             if args.stage == "research":
                 parser.error("Use a research topic or /help.")
-        if args.stage == "baseline":
-            print(gemini.generate(question))
-            return 0
         if args.stage == "chat":
             from rag_agent.assistant.chat import answer_question
-            from rag_agent.knowledge.library import Library
+            from rag_agent.retrieval.library import Library
 
             library = Library()
             chat_id = None
             mode = "Questions and relevant passages go to Gemini." if gemini.configured() else "Local answers."
-            print(f"{mode} Chats are saved in Atlas. Type /exit to quit.")
+            print(f"{mode} Ask about video games. Chats are saved in Atlas. Type /exit to quit.")
             while True:
                 try:
                     prompt = input("You> ").strip()
@@ -114,13 +111,15 @@ def main() -> int:
         except (OSError, ValueError) as exc:
             print(f"Document loading failed: {exc}", file=sys.stderr)
             return 1
-        print("Documents:", len(docs))
+        from rag_agent.retrieval.games import game_guides
+        docs = game_guides(docs)
+        print("Game guides:", len(docs))
         if args.stage == "load":
             print("Sources:", [d.metadata.get("source") for d in docs])
             return 0
         model = os.getenv("EMBEDDING_MODEL", LOCAL_EMBEDDING_MODEL)
-        from rag_agent.knowledge.advanced_search import semantic_chunk
-        from rag_agent.ml.neural import MODES
+        from rag_agent.retrieval.advanced_search import semantic_chunk
+        from rag_agent.ranking.neural import MODES
         chunks = semantic_chunk(docs) if model in MODES else split_docs(docs)
         if not chunks:
             raise ValueError("No chunks created.")
@@ -142,7 +141,7 @@ def main() -> int:
             return 0
         from rag_agent.assistant.coordinator import respond
         offline = args.stage == "offline" or not gemini.configured()
-        reply = respond(store, question, offline=offline)
+        reply = respond(store, question, offline=offline, game_chat=True)
         if reply["mode"] == "fallback":
             print("Gemini unavailable. Using local evidence.", file=sys.stderr)
         print(reply["answer"])

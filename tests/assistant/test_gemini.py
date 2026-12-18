@@ -11,8 +11,8 @@ import requests
 from fastapi.testclient import TestClient
 
 from rag_agent.assistant import gemini
-from rag_agent.knowledge.evidence import safe_text
-from rag_agent.knowledge.library import Library
+from rag_agent.retrieval.evidence import safe_text
+from rag_agent.retrieval.library import Library
 from rag_agent.web.server import create_app
 
 
@@ -62,7 +62,7 @@ class GeminiTests(TestCase):
     def test_browser_fallback_and_offline_search_need_no_encoder(self) -> None:
         with tempfile.TemporaryDirectory() as folder, patch.object(requests, "post") as post:
             root = Path(folder)
-            (root / "demo.md").write_text("The archive room opens at 09:00.", encoding="utf-8")
+            (root / "demo.md").write_text("The game guide says the archive room opens at 09:00.", encoding="utf-8")
             library = Library(root / "demo.db", root)
             post.return_value.status_code = 429
             with TestClient(create_app(library), base_url="http://localhost") as client:

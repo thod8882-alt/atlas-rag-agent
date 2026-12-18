@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from rag_agent.knowledge.library import Library
+from rag_agent.retrieval.library import Library
 from rag_agent.tools.insights import analyze, csv_series, forecast
 
 

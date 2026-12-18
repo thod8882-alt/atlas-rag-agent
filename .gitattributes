@@ -1,2 +1,2 @@
-# The bundled models check the exact SHA-256 of training/benchmark.json.
+# The bundled models check the exact SHA-256 of ranking_models/benchmark.json.
 * text=auto eol=lf

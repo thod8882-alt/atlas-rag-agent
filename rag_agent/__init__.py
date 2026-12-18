@@ -1,1 +1,1 @@
-"""Atlas document assistant."""
+"""Atlas video game assistant."""

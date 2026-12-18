@@ -20,9 +20,9 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.vectorstores import VectorStore
 from numpy.typing import NDArray
 
-from rag_agent.config import DOCS_BASE, LOCAL_EMBEDDING_MODEL, MODEL_DIR, MODEL_REVISION, encoder_ready
-from rag_agent.ml.ranker import load_weights
-from rag_agent.ml.ranking_math import BM25, cosine_similarity
+from rag_agent.config import LOCAL_EMBEDDING_MODEL, MODEL_DIR, MODEL_REVISION, encoder_ready
+from rag_agent.ranking.ranker import load_weights
+from rag_agent.ranking.ranking_math import BM25, cosine_similarity
 
 logger = logging.getLogger(__name__)
 STOP_WORDS = frozenset(
@@ -32,7 +32,7 @@ LOCAL_MODELS = (LOCAL_EMBEDDING_MODEL, "local-hybrid", "local-semantic", "local-
 CACHE_VERSION = 1
 
 
-def rewrite_query(query: str, *, langchain_docs: bool = False) -> str:
+def rewrite_query(query: str) -> str:
     """Normalize common phrasing and split identifiers without losing the original."""
     query = re.sub(
         r"^(?:please\s+)?(?:(?:could|can|would) you\s+)?(?:tell me|explain to me|show me)\s+",
@@ -41,14 +41,6 @@ def rewrite_query(query: str, *, langchain_docs: bool = False) -> str:
     expanded = re.sub(r"(?<=[a-z])(?=[A-Z])|_+", " ", query)
     if expanded != query:
         query += " " + expanded
-    # Match natural language to SDK identifiers in code snippets. Restrict
-    # framework-specific vocabulary to the configured public corpus.
-    if langchain_docs:
-        words = set(_words(query))
-        if {"tool", "tools"} & words and {"result", "results", "output", "outputs", "responses"} & words:
-            query += " ToolMessage"
-        if {"stream", "streaming"} & words and {"subagent", "subagents"} & words:
-            query += " subgraphs"
     return query
 
 
@@ -133,9 +125,6 @@ class LocalIndex(VectorStore):
         self.mode = mode
         # Only cache document vectors, so retraining never reuses stale scores.
         self.weights = weights if weights is not None else (load_weights() if mode == "local-trained" else None)
-        self.langchain_docs = all(
-            str(doc.metadata.get("source", "")).startswith(DOCS_BASE + "/") for doc in chunks
-        )
         self.cache_hit = False
         key = _fingerprint(chunks, mode)
         if cache_file and cache_file.is_file():
@@ -191,7 +180,7 @@ class LocalIndex(VectorStore):
     def search_with_confidence(self, query: str, k: int = 4) -> tuple[list[Document], None]:
         """Expand keyword queries for bilingual chat. Local scores are uncalibrated."""
         if self.mode in {LOCAL_EMBEDDING_MODEL, "local-bm25"}:
-            from rag_agent.knowledge.advanced_search import expand_query
+            from rag_agent.retrieval.advanced_search import expand_query
 
             query = f"{query} {expand_query(query)}"
         return self.similarity_search(query, k=k), None
@@ -207,7 +196,7 @@ class LocalIndex(VectorStore):
         """Use exactly the same three features for training and live inference."""
         if not self.dense.shape[1]:
             raise ValueError("Ranking features require local embeddings.")
-        tokens = self._terms(rewrite_query(query, langchain_docs=self.langchain_docs))
+        tokens = self._terms(rewrite_query(query))
         known = set(tokens).intersection(self.vocabulary)
         query_norm = sqrt(len(known) or 1)
         # Each sparse TF-IDF row already has unit length.
@@ -232,7 +221,7 @@ class LocalIndex(VectorStore):
             ranked = [(float(score), i) for i, score in enumerate(scores)
                       if score > 0 and (features[i, 1] > 0 or features[i, 2] >= 0.30)]
             return self._select(ranked, k)
-        rewritten = rewrite_query(query, langchain_docs=self.langchain_docs)
+        rewritten = rewrite_query(query)
         if self.mode == "local-bm25":
             raw = self.bm25.score(self._terms(rewritten))
             return self._select([(float(score), i) for i, score in enumerate(raw) if score > 0], k)

@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from langchain_core.documents import Document
 
-from rag_agent.knowledge.advanced_search import bilingual_terms
+from rag_agent.retrieval.advanced_search import bilingual_terms
+from rag_agent.retrieval.games import matches_subject, titles
 
 # Treat matches as suspect data. Filtering is supplementary to the read-only
 # coordinator, exact span checks, and server-controlled source attribution.
@@ -89,17 +90,22 @@ def answers_field(question: str, evidence: str) -> bool:
 class Passage:
     source: str
     text: str
+    game_guide: bool = False
 
 
 def passages(question: str, docs: list[Document]) -> list[Passage]:
     options: list[Passage] = []
     for doc in docs:
         source, text = str(doc.metadata["source"]), doc.page_content.strip()[:1200]
+        games = doc.metadata.get("games")
+        if games is not None:
+            if not titles(question).issubset(games) or not matches_subject(question, text):
+                continue
         if not safe_text(text) or not safe_text(source) or not answers_field(question, text):
             continue
         if "\n" in source or "\r" in source or not source or not text:
             continue
-        options.append(Passage(source, text))
+        options.append(Passage(source, text, games is not None))
     return options
 
 
@@ -109,12 +115,14 @@ def verify_quote(part: str, sources: list[Passage], index: int, text: object) ->
         return None
     passage = sources[index]
     quote = text.strip()
+    if passage.game_guide and part and not matches_subject(part, quote):
+        return None
     if not 4 <= len(quote) <= 600 or quote not in passage.text or not answers_field(part, quote):
         return None
     # Guard against truncating a number/code (e.g. copying 12 from 120).
     if not re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", passage.text):
         return None
-    return Passage(passage.source, quote)
+    return Passage(passage.source, quote, passage.game_guide)
 
 
 def extract(part: str, choices: list[Passage]) -> Passage | None:
@@ -128,6 +136,7 @@ def extract(part: str, choices: list[Passage]) -> Passage | None:
     if "training" in plain(part) and "coordinat" in plain(part):
         keywords.add("coordinator")
     keywords.update(en for local, en in aliases if local in q)
+    definition = re.match(r"what is (?:an? |the )?([\w ]+)", q)
     best, selected = 0.0, None
     for i, evidence in enumerate(choices):
         for sentence in re.split(r"(?<=[.!?])\s+|\n{2,}", evidence.text):
@@ -136,6 +145,12 @@ def extract(part: str, choices: list[Passage]) -> Passage | None:
                 continue
             matched = (terms(sentence) | set(bilingual_terms(sentence))) & keywords
             score = sum(1.5 if len(w) >= 5 else 1.0 for w in matched) / (1 + 0.1 * i)
+            if evidence.game_guide and re.search(r"^what (?:does|do) .+ do\b", q) and sentence.startswith("Use "):
+                score *= 1.5
+            if definition and evidence.game_guide:
+                subject = re.escape(definition[1].strip())
+                if re.search(rf"\b{subject} is\b", plain(sentence).replace("*", "")):
+                    score *= 2
             if score > best and (verified := verify_quote(part, choices, i, sentence)):
                 best, selected = score, verified
     return selected

@@ -4,7 +4,7 @@ from langchain_core.documents import Document
 from langchain_core.vectorstores import VectorStore
 
 from rag_agent.config import TOP_K
-from rag_agent.knowledge.reranking import candidate_limit, rerank
+from rag_agent.retrieval.reranking import candidate_limit, rerank
 
 
 def retrieve(vector_store: VectorStore, query: str, k: int = TOP_K) -> list[Document]:
