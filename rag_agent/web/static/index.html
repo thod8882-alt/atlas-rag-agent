@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafbf8">
+  <title>Atlas 3.0 · Document chat</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="s-atlas" viewBox="0 0 32 32">
+      <path d="M2 26 14 5h5l11 21-8-3-6-12L9 24Z" fill="currentColor" stroke="none"/>
+      <path d="m4 28 12-5 12 5M16 19v4" stroke-width="2.2"/>
+    </symbol>
+    <symbol id="s-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="s-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="s-books" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 6v14m3-15 5 15M4 8h4m-4 9h4"/></symbol>
+    <symbol id="s-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="s-left" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+    <symbol id="s-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-12 7.75L3 21l1.35-5.7a8.5 8.5 0 1 1 16.15-3.8Z"/></symbol>
+    <symbol id="s-device" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M2 20h20"/></symbol>
+    <symbol id="s-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="s-rank" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6" stroke-width="2"/></symbol>
+    <symbol id="s-review" viewBox="0 0 24 24"><path d="M8 19l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3ZM8 11l3 3 5-6"/></symbol>
+    <symbol id="s-note" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5zM9 8h6m-6 4h4"/></symbol>
+    <symbol id="s-chart" viewBox="0 0 24 24"><path d="M3 3v17h18M8 15v-4m5 4V5m5 10V8" stroke-width="2"/></symbol>
+    <symbol id="s-send" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7" stroke-width="2.1"/></symbol>
+    <symbol id="s-choice" viewBox="0 0 24 24"><path d="M5 18 18 5M6 5h12v12"/></symbol>
+    <symbol id="s-paperclip" viewBox="0 0 24 24"><path d="m20.5 11-8.1 8.2a6 6 0 0 1-8.5-8.5l8-8a4 4 0 0 1 5.7 5.7l-8 8a2 2 0 0 1-2.85-2.8l7.6-7.6"/></symbol>
+    <symbol id="s-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8m-8 4h5"/></symbol>
+    <symbol id="s-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></symbol>
+    <symbol id="s-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="s-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="s-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v11h14V9m-9 5h4"/></symbol>
+    <symbol id="s-code" viewBox="0 0 24 24"><path d="m6 8-4 4 4 4m12-8 4 4-4 4M14 4l-4 16"/></symbol>
+    <symbol id="s-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5ZM9 12l2 2 4-5"/></symbol>
+  </svg>
+  <a class="skip" href="#question">Skip to question</a>
+  <button id="scrim" aria-label="Close sidebar" tabindex="-1"></button>
+  <aside id="sidebar" aria-label="Workspace">
+    <div class="brand"><svg aria-hidden="true"><use href="#s-atlas"/></svg>Atlas
+      <button class="icon" id="hideNav" aria-label="Close sidebar" title="Close sidebar"><svg><use href="#s-left"/></svg></button>
+    </div>
+    <button class="primary" id="newChat"><svg><use href="#s-plus"/></svg>New chat</button>
+    <button id="openLibrary"><svg><use href="#s-books"/></svg>Library<span class="count" id="docCount">–</span></button>
+    <button id="openReview"><svg><use href="#s-review"/></svg>Review answers</button>
+    <button id="openMemory"><svg><use href="#s-note"/></svg>Memory</button>
+    <button id="openMetrics"><svg><use href="#s-chart"/></svg>Performance</button>
+    <h2 class="eyebrow">Conversations</h2>
+    <nav id="chats" aria-label="Saved chats"></nav>
+    <div class="storage"><svg><use href="#s-device"/></svg>Chats saved on this device</div>
+  </aside>
+  <main>
+    <header>
+      <button id="showNav" class="icon" aria-label="Open sidebar" title="Open sidebar"><svg><use href="#s-left"/></svg></button>
+      <span class="truncate" id="title">New conversation</span>
+      <div class="status"><span class="dot"></span><span id="status">Connecting…</span></div>
+    </header>
+    <section id="stage" aria-label="Document chat">
+      <section id="welcome">
+        <svg class="landscape" aria-hidden="true" viewBox="0 0 188 99">
+          <circle cx="121" cy="31" r="15" fill="#eac27a" stroke="none"/>
+          <path d="M1 74 35 49l10 3 33-35 18 17 8 3 14 17 18-12 18 19 9-2 24 15" fill="#edf4ec"/>
+          <path d="M10 74 36 54l10 4 32-34 15 15 9 3 15 18 20-12 16 18 9-2 16 10
+            M19 74 37 60l9 4 32-33 11 12 11 4 16 19 21-12 15 17 10-2 9 5
+            M28 74l10-8 9 4 31-32 9 10 10 4 17 20 23-12 14 15
+            M38 75l3-2 10 3 27-31 6 8 11 4 16 20 25-11 9 10
+            M58 76l20-24 4 6 10 4 14 16 29-5 4 4
+            M65 77l12-17 4 4 9 3 10 12M72 77l5-10 3 3 8 2 6 7M78 78l2-3 7 4"/>
+          <path d="M13 80q35-3 62 1t71-1l28-1M34 85q25-1 43 1t75-2M63 90q34 4 63 0" opacity=".7"/>
+          <path d="M23 32q5-1 8 3 2-6 9-7m-1-7q4-1 6 2 2-4 6-4"/>
+        </svg>
+        <h1>What would you like to know?</h1>
+        <p id="intro">Ask a question and check the sources behind the answer.</p>
+      </section>
+      <div id="thread" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+      <div id="composeArea">
+        <div id="error" class="error" role="alert" hidden></div>
+        <form id="composer">
+          <label class="sr" for="question">Your question</label>
+          <textarea rows="2" id="question" maxlength="2000" placeholder="Ask about your documents…" aria-describedby="privacy" required></textarea>
+          <div class="tools">
+            <label class="select">
+              <svg><use id="sourceIcon" href="#s-books"/></svg>
+              <select id="source" aria-label="Search source">
+                <option value="local">Local library</option>
+                <option value="web">LangChain web</option>
+              </select>
+              <svg><use href="#s-down"/></svg>
+            </label>
+            <label class="select" id="rankField" hidden>
+              <span id="rankHelp" class="sr"></span>
+              <svg aria-hidden="true"><use href="#s-rank"/></svg>
+              <select id="ranking" aria-label="Search ranking" aria-describedby="rankHelp"></select>
+              <svg aria-hidden="true"><use href="#s-down"/></svg>
+            </label>
+            <button type="button" class="icon" id="attach" title="Open library to upload documents" aria-label="Add documents to library"><svg><use href="#s-paperclip"/></svg></button>
+            <span id="hint">Shift + Enter for a new line</span>
+            <button class="primary icon" type="submit" id="send" title="Send question (Enter)" aria-label="Send question" disabled><svg><use href="#s-send"/></svg></button>
+          </div>
+        </form>
+        <div id="suggestions" role="group" aria-label="Suggested questions"></div>
+      </div>
+      <p id="privacy">Check answers against their sources.</p>
+    </section>
+  </main>
+  <dialog id="review" aria-labelledby="reviewTitle">
+    <div class="dialog-head">
+      <h2 id="reviewTitle">Review answers</h2>
+      <button class="icon" data-close aria-label="Close reviews"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p>Source corrections, disputed answers and uncertain results appear first. Close scores and disagreements compare current local search results.</p>
+    <p id="reviewStatus" role="status"></p>
+    <div id="queue"></div>
+    <div class="actions" id="pages" hidden>
+      <button id="previous">Previous</button>
+      <button id="next">Next</button>
+    </div>
+  </dialog>
+  <dialog id="feedback" aria-labelledby="feedbackTitle">
+    <div class="dialog-head">
+      <h2 id="feedbackTitle">Answer feedback</h2>
+      <button class="icon" data-close aria-label="Close feedback"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p id="feedbackStatus" role="status"></p>
+    <form id="feedbackForm" hidden>
+      <h3 id="reviewQuestion"></h3>
+      <div id="reviewAnswer" tabindex="0"></div>
+      <fieldset>
+        <legend>Was this answer helpful?</legend>
+        <label><input type="radio" name="rating" value="up" required>Yes</label>
+        <label><input type="radio" name="rating" value="down">No</label>
+        <label><input type="radio" name="rating" value="unsure">Unsure</label>
+      </fieldset>
+      <label for="correction">Which source should support the answer?</label>
+      <select id="correction"></select>
+      <p id="approvalInfo"></p>
+      <div class="actions">
+        <button type="button" id="deleteFeedback" class="text-danger">Delete</button>
+        <button type="submit" id="saveFeedback" class="primary">Save feedback</button>
+        <button type="button" id="approve" class="primary" hidden>Approve for training</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="memory" aria-labelledby="memoryTitle">
+    <div class="dialog-head">
+      <h2 id="memoryTitle">Memory</h2>
+      <button class="icon" data-close aria-label="Close memory"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p id="memoryInfo">Atlas uses matching notes to search the same source in future chats. Notes stay on this device. Delete a note to stop using it.</p>
+    <form id="memoryForm">
+      <label for="noteScope">Use in</label>
+      <select id="noteScope">
+        <option value="local">Local library</option>
+        <option value="web">LangChain web</option>
+      </select>
+      <label for="note">New note</label>
+      <textarea id="note" maxlength="400" rows="3" required aria-describedby="memoryInfo" placeholder="Add context you want Atlas to remember…"></textarea>
+      <div class="actions"><button class="primary" id="saveNote">Save note</button></div>
+    </form>
+    <p id="memoryStatus" role="status"></p>
+    <h3 id="noteHeading" class="eyebrow">Saved notes</h3>
+    <div id="notes"></div>
+  </dialog>
+  <dialog id="metrics" aria-labelledby="metricsTitle">
+    <div class="dialog-head">
+      <h2 id="metricsTitle">Performance</h2>
+      <button class="icon" data-close aria-label="Close performance"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p id="metricsStatus" role="status"></p>
+    <div id="metricsBody"></div>
+    <div class="actions"><button id="refreshMetrics">Refresh</button></div>
+  </dialog>
+  <dialog id="library" aria-labelledby="libraryTitle">
+    <div class="dialog-head">
+      <h2 id="libraryTitle">Local library</h2>
+      <button class="icon" data-close aria-label="Close library"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p>Files stay on this device. If Gemini is configured, it may receive your question and relevant excerpts. Only add files you have permission to use.</p>
+    <button id="dropzone">
+      <svg><use href="#s-upload"/></svg>
+      <strong>Choose a file or drop it here</strong>
+      <small>PDF, DOCX, TXT, MD or CSV · Up to 5 MiB and 200,000 characters per file</small>
+    </button>
+    <input type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv" hidden>
+    <p id="libraryFeedback" role="status" hidden></p>
+    <h3 class="eyebrow" id="docHeading">Documents</h3>
+    <div id="documents"></div>
+    <button class="primary" id="useLibrary">Ask the library</button>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="fileTitle">
+    <div class="dialog-head">
+      <h2 id="fileTitle"></h2>
+      <button class="icon" data-close aria-label="Close document"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <pre id="fileText" tabindex="0"></pre>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <div class="dialog-head"><h2 id="confirmTitle"></h2></div>
+    <p id="confirmText"></p>
+    <p id="deleteError" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button data-close autofocus>Cancel</button>
+      <button id="delete" class="danger">Delete</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
