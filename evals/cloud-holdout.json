@@ -1,0 +1,170 @@
+{
+  "documents": {
+    "van-dispatch.txt": "Mothline runs two weekday vans from the exhibit depot. The Alder van leaves at 08:20. Bookings for the Finch van close at 09:55 ahead of its 10:40 departure. The Finch driver normally collects sealed cases in the courtyard. On market days the Finch driver picks up sealed cases at bay 6.",
+    "tabletop-kits.txt": "Each Mothline tabletop display kit contains twelve brass clips and two linen panels. The setup crew keeps spare clips in drawer F4 at the depot. A violet tie around the handle marks a kit reserved for a school visit. The crew removes the tie when the kit comes back.",
+    "dinner-claims.txt": "Mothline covers dinner for staff who stay past 20:00 to dismantle an exhibit. The dinner allowance is capped at 18 credits per person. Each claim needs an itemized receipt bearing the venue code. Finance processes approved dinner claims every Thursday.",
+    "light-box-repairs.txt": "The Mothline repair desk handles damaged light boxes. Before opening a repair ticket for a flickering light box, the desk records a short video of the fault. Only the workshop supervisor can clear a repaired light box for reuse. Boxes ready for collection go on the silver rack.",
+    "ban-giao-ca.txt": "Tại kho Mothline, ca tối bắt đầu lúc 17 giờ 30 và kết thúc lúc 22 giờ. Hai ca bàn giao công việc tại bàn điều phối cạnh cửa số 3. Trước khi bàn giao, trưởng ca ghi các đơn chưa đóng gói vào sổ bìa cam. Sổ bìa xanh dùng để theo dõi số xe đẩy còn trong kho.",
+    "nhan-lai-thung.txt": "Kho Mothline nhận lại các thùng trưng bày sau mỗi đợt triển lãm. Nhân viên kho dán tem hình tam giác lên thùng thiếu phụ kiện. Thùng bị nứt được chuyển đến khu C2 để chờ kiểm tra. Thùng nguyên vẹn và đủ phụ kiện được xếp lên kệ A5.",
+    "xe-dua-don.txt": "Xe đưa đón nhân viên của Mothline chạy từ kho đến bến Sương Mai sau ca tối. Xe đón nhân viên ở cổng phía tây lúc 22 giờ 15. Để đăng ký chỗ trên xe, nhân viên ghi tên vào danh sách ở phòng nghỉ. Tài xế nhận danh sách khi ca tối kết thúc.",
+    "in-nhan.txt": "Tổ in của Mothline cấp nhãn cho các kiện hàng đi triển lãm. Hộp mực dự phòng cho máy in nhãn nằm ở ngăn dưới cùng của tủ vật tư. Tổ in đặt thêm nhãn khi trong kho chỉ còn ba cuộn. Nhãn in sai được thu gom vào khay xám để đối chiếu vào cuối tuần."
+  },
+  "cases": [
+    {
+      "lang": "en",
+      "question": "What time do I need to book the weekday Finch van by?",
+      "source": "van-dispatch.txt",
+      "evidence": "09:55"
+    },
+    {
+      "lang": "vi",
+      "question": "Thùng trưng bày trả về bị thiếu phụ kiện thì được dán tem hình gì?",
+      "source": "nhan-lai-thung.txt",
+      "evidence": "hình tam giác"
+    },
+    {
+      "lang": "vi",
+      "question": "Mỗi ca tối ở kho Mothline có bao nhiêu người?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "How much can one person claim for dinner after taking down an exhibit late at night?",
+      "source": "dinner-claims.txt",
+      "evidence": "18 credits"
+    },
+    {
+      "lang": "en",
+      "question": "Where can the setup crew collect spare lenses for ceiling projectors?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Tôi muốn đi xe đưa đón về bến Sương Mai sau ca tối thì đăng ký thế nào?",
+      "source": "xe-dua-don.txt",
+      "evidence": "ghi tên vào danh sách ở phòng nghỉ"
+    },
+    {
+      "lang": "en",
+      "question": "What does a violet tie on the handle of a tabletop kit mean?",
+      "source": "tabletop-kits.txt",
+      "evidence": "reserved for a school visit"
+    },
+    {
+      "lang": "vi",
+      "question": "Máy in nhãn dùng cuộn giấy rộng bao nhiêu?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "How long does it usually take to repair a light box?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Ca tối ở kho bắt đầu lúc mấy giờ?",
+      "source": "ban-giao-ca.txt",
+      "evidence": "17 giờ 30"
+    },
+    {
+      "lang": "en",
+      "question": "Who can approve putting a repaired light box back into service?",
+      "source": "light-box-repairs.txt",
+      "evidence": "the workshop supervisor"
+    },
+    {
+      "lang": "vi",
+      "question": "Khi số nhãn trong kho giảm xuống còn mấy cuộn thì tổ in đặt thêm?",
+      "source": "in-nhan.txt",
+      "evidence": "ba cuộn"
+    },
+    {
+      "lang": "en",
+      "question": "How many sealed cases can the Finch van carry in one trip?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Xe đưa đón đến bến Cánh Diều dừng ở những trạm nào?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "How many brass clips come with a single tabletop display kit?",
+      "source": "tabletop-kits.txt",
+      "evidence": "twelve brass clips"
+    },
+    {
+      "lang": "vi",
+      "question": "Trước khi bàn giao ca, các đơn chưa đóng gói được ghi vào sổ màu gì?",
+      "source": "ban-giao-ca.txt",
+      "evidence": "sổ bìa cam"
+    },
+    {
+      "lang": "en",
+      "question": "On market days, where should the sealed cases be waiting for the Finch driver?",
+      "source": "van-dispatch.txt",
+      "evidence": "bay 6"
+    },
+    {
+      "lang": "vi",
+      "question": "Phí trả muộn mỗi thùng trưng bày là bao nhiêu?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "What's the deadline for submitting a dinner receipt after an exhibit?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Máy in nhãn vừa hết mực, tôi lấy hộp mực dự phòng ở đâu?",
+      "source": "in-nhan.txt",
+      "evidence": "ngăn dưới cùng của tủ vật tư"
+    },
+    {
+      "lang": "en",
+      "question": "What does the repair desk record before it opens a ticket for a light box that flickers?",
+      "source": "light-box-repairs.txt",
+      "evidence": "a short video of the fault"
+    },
+    {
+      "lang": "vi",
+      "question": "Ai phụ trách đặt may đồng phục cho đội lắp đặt triển lãm?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Xe về bến Sương Mai đón nhân viên ở cổng phía tây lúc mấy giờ?",
+      "source": "xe-dua-don.txt",
+      "evidence": "22 giờ 15"
+    },
+    {
+      "lang": "en",
+      "question": "Which day of the week does Finance process dinner claims that have already been approved?",
+      "source": "dinner-claims.txt",
+      "evidence": "Thursday"
+    },
+    {
+      "lang": "en",
+      "question": "Which fabric is supplied with the folding wall kit?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Thùng trưng bày bị nứt được đưa đến đâu để chờ kiểm tra?",
+      "source": "nhan-lai-thung.txt",
+      "evidence": "khu C2"
+    }
+  ]
+}

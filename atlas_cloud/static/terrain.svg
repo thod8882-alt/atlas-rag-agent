@@ -1,0 +1,59 @@
+<svg viewBox="0 0 820 620" width="820" height="620" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <radialGradient id="mist">
+      <stop stop-color="#a2d5ad" stop-opacity=".56"/>
+      <stop offset="1" stop-color="#92ceac" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fcf4c0"/><stop offset="1" stop-color="#e5e0a1" stop-opacity=".67"/>
+    </linearGradient>
+    <linearGradient id="far" x2="0" y2="1">
+      <stop stop-color="#7cb4a0"/><stop offset="1" stop-color="#39796a"/>
+    </linearGradient>
+    <linearGradient id="near" x2="0" y2="1">
+      <stop stop-color="#145146"/><stop offset="1" stop-color="#0d372f"/>
+    </linearGradient>
+    <path id="line" d="M-10 427C145 432 155 341 246 340S405 433 535 367 655 286 846 243"/>
+    <g id="lines" stroke-width="1">
+      <use href="#line"/><use href="#line" y="9"/><use href="#line" y="18"/>
+      <use href="#line" y="27"/><use href="#line" y="36"/><use href="#line" y="45"/>
+    </g>
+    <path id="edge" d="M-10 292C104 280 174 437 358 430S565 394 682 430 750 475 852 442"/>
+    <g id="edges" stroke-width="1">
+      <use href="#edge"/><use href="#edge" y="11"/><use href="#edge" y="22"/>
+      <use href="#edge" y="33"/><use href="#edge" y="44"/><use href="#edge" y="55"/>
+    </g>
+    <g id="star" stroke="#effbe8" stroke-width="1.6">
+      <path d="M-5 0H5M0-5V5"/>
+    </g>
+    <g id="station" stroke="#cff5db">
+      <circle r="13" fill="#1c6556"/><circle r="4" fill="#ecfbd9"/>
+    </g>
+  </defs>
+  <ellipse cx="550" cy="280" rx="420" ry="255" fill="url(#mist)"/>
+  <g stroke="#a3d4b7" opacity=".37">
+    <circle cx="546" cy="221" r="141"/>
+    <circle cx="546" cy="221" r="183" stroke-dasharray="3 7"/>
+    <ellipse cx="546" cy="221" ry="126" rx="256" transform="rotate(-22 546 221)"/>
+  </g>
+  <g fill="#bedbcc">
+    <circle cx="180" cy="189" r="2"/><circle cx="227" cy="141" r="1.5"/><circle cx="715" cy="73" r="2.5"/>
+    <circle cx="494" cy="90" r="4"/><circle cx="70" cy="123" r="2.5"/><circle cx="345" cy="78" r="1.5"/>
+  </g>
+  <use href="#star" x="116" y="175"/><use href="#star" x="314" y="142"/><use href="#star" x="614" y="61"/>
+  <circle cx="546" cy="221" r="97" fill="url(#sun)"/>
+  <path fill="url(#far)" d="M0 321C181 359 255 205 356 229S490 328 583 286 716 167 820 188V620H0Z"/>
+  <path d="M0 321C181 359 255 205 356 229S490 328 583 286 716 167 820 188" stroke="#d3ebbf"/>
+  <path fill="#2c7866" d="M0 266C154 215 268 319 358 303S445 270 522 301 681 365 820 273V620H0Z"/>
+  <path d="M0 266C154 215 268 319 358 303S445 270 522 301 681 365 820 273" stroke="#9dcead"/>
+  <path fill="#1b6253" d="M-10 427C145 432 155 341 246 340S405 433 535 367 655 286 846 243V620H-10Z"/>
+  <g stroke="#92cbae" opacity=".6">
+    <use href="#lines"/><use href="#lines" y="54"/><use href="#lines" y="108"/><use href="#lines" y="162"/>
+  </g>
+  <path fill="url(#near)" d="M-10 292C104 280 174 437 358 430S565 394 682 430 750 475 852 442V620H-10Z"/>
+  <g stroke="#77b79c" opacity=".46">
+    <use href="#edges"/><use href="#edges" y="66"/><use href="#edges" y="132"/><use href="#edges" y="198"/><use href="#edges" y="264"/>
+  </g>
+  <path d="M-10 448 Q86 338 173 355 T395 424 Q586 427 721 278 T860 219" stroke="#f1f1bb" stroke-width="2" stroke-dasharray="6 7"/>
+  <use href="#station" x="173" y="355"/><use href="#station" x="395" y="424"/><use href="#station" x="721" y="278"/>
+</svg>

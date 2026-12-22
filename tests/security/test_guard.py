@@ -1,6 +1,5 @@
 import base64
 import codecs
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +8,7 @@ from unittest import mock
 import numpy as np
 
 from rag_agent.retrieval import evidence
-from rag_agent.security import guard, rules
+from rag_agent.security import guard
 from rag_agent.security.model import DIMENSIONS, Detector, features, train
 from rag_agent.security.normalize import fold, views, visible
 from rag_agent.security.redteam import score_detection, setting

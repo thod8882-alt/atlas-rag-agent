@@ -241,3 +241,23 @@ Atlas is a learning project that includes AI-generated code and tests.
 `ATLAS_GUARD=on` is the default. Atlas screens library passages for credentials and embedded instructions before using them as evidence. `ATLAS_GUARD=off` restores the earlier pattern checks. Restart after changing it. See [what the filter covers](docs/WORKFLOW.md#check-sensitive-text).
 
 Run `.\.venv\Scripts\python.exe -m rag_agent.security.redteam` to compare both settings on offline fixtures. To retrain the separate text detector, `.\.venv\Scripts\python.exe train_guard.py` writes `rag_agent/security/guard_model.npz`. Back up that file first if you want to preserve its weights. The trainer uses the optional public training data only when present locally.
+
+## Atlas AI Cloud
+
+The local multi-tenant pilot is a separate service. It reuses the document pipeline and keeps the original private library and settings separate. Use Python 3.14, one server process and an encrypted local volume. See [operator setup](docs/HANDOVER.md) for a fresh installation.
+
+On the prepared Windows workstation, run the following with PowerShell 7. Substitute the operator address and create the first owner only once. The password prompt is hidden.
+
+```powershell
+$python = ".\output\venvs\cloud\Scripts\python.exe"
+& $python cloud.py owner --email owner@example.org
+& $python cloud.py serve
+```
+
+Open [the private dashboard](http://127.0.0.1:8787/) and create a test organisation. Sign in as its administrator to upload a synthetic file, ask a question, create an agent or review usage. Billing is a simulation of contract terms and recorded activity. No payment provider is active. Review [security and release limitations](docs/PROJECT_STATE.md) before any customer use.
+
+- [Architecture and component map](docs/ARCHITECTURE.md) · [Developer API](docs/CLOUD_API.md) · [Computing infrastructure](docs/COMPUTE.md)
+- [Unit economics](docs/ECONOMICS.md) · [Roadmap](docs/ROADMAP.md) · [Recovery](docs/RECOVERY.md) · [Deployment](deploy/cloud/README.md)
+- [Private model training and validation](docs/TRAINING_RESULTS.md) · [Generation benchmark](docs/GENERATION_BENCHMARK.md)
+
+The optional operator guide compiles with `python docs/build_guide.py --cloud` using `markdown-it-py`. The personal guide uses the same command without `--cloud`.

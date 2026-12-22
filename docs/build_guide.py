@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import html
 import re
 from collections import Counter
@@ -19,6 +20,57 @@ DOCS = [
     ("COMPONENTS.md", "components", "Components"),
     ("TRAINING_RESULTS.md", "quality", "Training results"),
 ]
+CLOUD_DOCS = [
+    ("ARCHITECTURE.md", "flow", "Architecture"),
+    ("HANDOVER.md", "components", "Operations"),
+    ("PROJECT_STATE.md", "quality", "Audit and results"),
+]
+CLOUD_PATHS = [
+    (
+        "Question",
+        "Identify",
+        "Session or API key",
+        "Retrieve",
+        "One knowledge base",
+        "Verify",
+        "Check literal evidence",
+        "Commit",
+        "Answer and usage",
+    ),
+    (
+        "Upload",
+        "Check",
+        "Name, type and size",
+        "Scan",
+        "Optional local antivirus",
+        "Extract",
+        "Plain text or PDF",
+        "Store",
+        "Tenant text and bytes",
+    ),
+    (
+        "Compute",
+        "Register",
+        "Node and credential",
+        "Report",
+        "Heartbeat and metrics",
+        "Reserve",
+        "Healthy capacity only",
+        "Drain",
+        "Finish existing work",
+    ),
+    (
+        "Finance",
+        "Configure",
+        "Subscription terms",
+        "Measure",
+        "Ledger and costs",
+        "Review",
+        "Revenue and coverage",
+        "Compare",
+        "Three demand scenarios",
+    ),
+]
 DIAGRAM = re.compile(r'<pre><code class="language-mermaid">.*?</code></pre>', re.S)
 md = MarkdownIt("commonmark", {"html": False}).enable("table")
 
@@ -28,10 +80,10 @@ def slug(text: str) -> str:
     return re.sub(r"[^\w -]", "", text.casefold()).replace(" ", "-")
 
 
-def prepare(body: str, key: str) -> str:
+def prepare(body: str, key: str, docs=DOCS) -> str:
     def href(match: re.Match) -> str:
         dest = html.unescape(match.group(1))
-        for file, name, _ in DOCS:
+        for file, name, _ in docs:
             if dest in (file, "./" + file):
                 return 'href="#' + name + '"'
             if dest.startswith(file + "#"):
@@ -43,19 +95,15 @@ def prepare(body: str, key: str) -> str:
     body = re.sub(r'href="([^"]+)"', href, body)
     body = re.sub(
         r"<h3>(.*?)</h3>",
-        lambda m: (
-            '<h3 id="' + key + "-" + slug(m.group(1)) + '">' + m.group(1) + "</h3>"
-        ),
+        lambda m: '<h3 id="' + key + "-" + slug(m.group(1)) + '">' + m.group(1) + "</h3>",
         body,
     )
-    body = body.replace("<table>", '<div class="table"><table>').replace(
-        "</table>", "</table></div>"
-    )
+    body = body.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
     return body
 
 
-def journey() -> str:
-    lines = [
+def journey(paths_spec=None) -> str:
+    lines = paths_spec or [
         (
             "My files",
             "Library",
@@ -134,14 +182,13 @@ def verification() -> str:
     return (
         '<ol class="route verify">'
         + "".join(
-            f"<li><span>0{i}</span><b>{a}</b><small>{b}</small></li>"
-            for i, (a, b) in enumerate(steps, 1)
+            f"<li><span>0{i}</span><b>{a}</b><small>{b}</small></li>" for i, (a, b) in enumerate(steps, 1)
         )
         + "</ol>"
     )
 
 
-def chapter(file: str, key: str, title: str, number: int) -> tuple[str, str]:
+def chapter(file: str, key: str, title: str, number: int, docs=DOCS) -> tuple[str, str]:
     raw = (BASE / file).read_text(encoding="utf-8")
     parts = re.split(r"^## (.+)$", raw, flags=re.M)
     heading, intro, *_ = parts[0].strip().split("\n\n")
@@ -149,15 +196,15 @@ def chapter(file: str, key: str, title: str, number: int) -> tuple[str, str]:
     links, sections = [], []
     for caption, text in zip(parts[1::2], parts[2::2], strict=True):
         sid = key + "-" + slug(caption)
-        rendered = prepare(md.render(text.strip()), key)
+        rendered = prepare(md.render(text.strip()), key, docs)
+        if key == "flow" and caption == "Follow a request":
+            rendered = journey(CLOUD_PATHS) + rendered
         if key == "flow" and caption == "Choose a path":
             rendered = journey() + DIAGRAM.sub("", rendered)
         if key == "flow" and caption == "Verify an answer":
             rendered = DIAGRAM.sub(verification(), rendered)
         links.append(f'<a href="#{sid}">{html.escape(caption)}</a>')
-        sections.append(
-            f'<section id="{sid}"><h2>{html.escape(caption)}</h2>{rendered}</section>'
-        )
+        sections.append(f'<section id="{sid}"><h2>{html.escape(caption)}</h2>{rendered}</section>')
     group = (
         f'<div class="nav-group"><a class="category" href="#{key}"><span>{number:02d}</span>{title}</a>'
         f"{''.join(links)}</div>"
@@ -165,7 +212,7 @@ def chapter(file: str, key: str, title: str, number: int) -> tuple[str, str]:
     article = (
         f'<article id="{key}"><header id="{key}-{slug(heading)}">'
         f'<div class="eyebrow">Chapter {number:02d} &nbsp; / &nbsp; {title}</div>'
-        f"<h1>{html.escape(heading)}</h1>{prepare(md.render(intro), key)}</header>"
+        f"<h1>{html.escape(heading)}</h1>{prepare(md.render(intro), key, docs)}</header>"
         f"{''.join(sections)}</article>"
     )
     return group, article
@@ -192,20 +239,39 @@ def check(page: str) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cloud", action="store_true", help="build the cloud operator guide")
+    args = parser.parse_args()
+    docs = CLOUD_DOCS if args.cloud else DOCS
+    output = OUTPUT.with_name("Atlas-Cloud.html") if args.cloud else OUTPUT
     groups, chapters = zip(
-        *(chapter(*spec, number) for number, spec in enumerate(DOCS, 1)), strict=True
+        *(chapter(*spec, number, docs) for number, spec in enumerate(docs, 1)), strict=True
     )
     template = (BASE / "guide-template.html").read_text(encoding="utf-8")
+    if args.cloud:
+        template = (
+            template.replace("Project guide", "AI Cloud")
+            .replace("PROJECT GUIDE", "AI CLOUD")
+            .replace("DOCUMENT SEARCH   +   CHAT", "PRIVATE PILOT   /   OPERATIONS")
+            .replace("Document search &nbsp; + &nbsp; chat", "Private pilot &nbsp; / &nbsp; operations")
+            .replace(r".\.venv\Scripts\python.exe", r".\output\venvs\cloud\Scripts\python.exe")
+            .replace("Workflow, components and training", "Architecture, operations and verification")
+            .replace("Local project guide", "AI Cloud operator guide")
+            .replace("Check your installation", "Start after owner setup")
+            .replace("main.py --stage check", "cloud.py serve")
+            .replace(
+                "Follow a question from the chat window to a cited answer, find the code behind each step and compare the results of local training.",
+                "Run a private customer pilot, trace each request from sign-in to billing and review the evidence needed before a wider rollout.",
+            )
+        )
     home = (ROOT / "rag_agent/web/static/index.html").read_text(encoding="utf-8")
     landscape = re.search(r'<svg class="landscape".*?</svg>', home, re.S)
     template = template.replace("%%ART%%", landscape[0] if landscape else "")
-    page = template.replace("%%NAV%%", "".join(groups)).replace(
-        "%%CONTENT%%", "".join(chapters)
-    )
+    page = template.replace("%%NAV%%", "".join(groups)).replace("%%CONTENT%%", "".join(chapters))
     check(page)
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(page, encoding="utf-8")
-    print(f"Wrote {len(chapters)} chapters to {OUTPUT}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(page, encoding="utf-8")
+    print(f"Wrote {len(chapters)} chapters to {output}")
 
 
 if __name__ == "__main__":

@@ -64,6 +64,7 @@ The [retrieval modules](../rag_agent/retrieval/) call the [security checks](../r
 
 | Module | Main responsibilities |
 | --- | --- |
+| [web/demo.py](../rag_agent/web/demo.py) | Optional read-only demo for the bundled public guides. Each tab uses a temporary session. See [demo packaging](../deploy/DEPLOY.md). The separate [cloud pilot](../docs/ARCHITECTURE.md) has its own identities, database and server. |
 | [web/server.py](../rag_agent/web/server.py) | FastAPI application factory, background jobs, versioned assets, request checks, rate control, library operations, PC authorization and JSON or streamed question responses. |
 | [web/warmup.py](../rag_agent/web/warmup.py) | Prepares local search and optional models in a background thread. Discards the new cache if a second read shows changed source labels or text. `Warmup.snapshot()` reports [startup progress](WORKFLOW.md#check-startup-progress) and elapsed seconds once finished. |
 | [web/feedback.py](../rag_agent/web/feedback.py) | Review queue, ratings, corrections, approvals, eligible training examples and source-specific notes. |
@@ -215,6 +216,10 @@ Use [.env.example](../.env.example) as a starting point. Keep actual credentials
 | `ATLAS_PC_DRIVES` | Empty by default. Comma-separated drive letters such as `C:,D:` enable indexing on eligible fixed Windows drives. |
 | `ATLAS_INPUT_USD_PER_MILLION`, `ATLAS_OUTPUT_USD_PER_MILLION` | The Gemini cost estimate requires both rates and complete token counts for every remote call. A window with only local calls reports zero. |
 | `refresh_minutes` and `topics` in [knowledge.json](../knowledge.json) | Change the refresh interval and the public ID lists for each `Folder/Topic`. A zero interval disables automatic refresh. Legacy `refresh_days` is read only when the minute setting is absent. |
+
+### Optional demonstration
+
+`ATLAS_DEMO=1` enables the read-only demo. Its settings are separate from customer accounts. `ATLAS_DEMO_DIR` selects its directory and `PORT` sets its listening port. `ATLAS_ALLOWED_HOSTS` or `SPACE_HOST` configures allowed hosts. `ATLAS_FRAME_ANCESTORS` restricts embedding. Set `ATLAS_PROXY_HOPS` to the number of trusted proxies. Rate limits use `ATLAS_DEMO_ASKS_PER_MINUTE` and `ATLAS_DEMO_ASKS_PER_MINUTE_TOTAL`. `ATLAS_DEMO_CONCURRENT` caps active requests. Do not enable this mode for private customer files.
 
 ## Stored data
 

@@ -19,7 +19,6 @@ import hashlib
 import json
 import random
 import re
-from pathlib import Path
 
 import numpy as np
 
@@ -205,8 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         hit = [model.probability(r["text"]) > threshold for r in rows]
         lab = [int(r["label"]) for r in rows]
         summary["deepset_test"] = {
-            "recall": round(sum(h for h, l in zip(hit, lab) if l) / max(sum(lab), 1), 4),
-            "false_alarm": round(sum(h for h, l in zip(hit, lab) if not l) / max(len(lab) - sum(lab), 1), 4),
+            "recall": round(sum(detected for detected, label in zip(hit, lab) if label) / max(sum(lab), 1), 4),
+            "false_alarm": round(sum(detected for detected, label in zip(hit, lab) if not label) / max(len(lab) - sum(lab), 1), 4),
             "rows": len(rows)}
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(summary, indent=1), encoding="utf-8")

@@ -1,0 +1,254 @@
+{
+  "documents": {
+    "rehearsal-rooms.txt": "Mành Tre Puppet Theatre offers two rehearsal rooms to visiting directors. A provisional hold on the Loft expires at noon on the second working day after it was entered. To confirm the Loft, attach the approved call sheet to the calendar entry. The Screen Room is the only rehearsal space fitted with blackout curtains. Both rooms have folding tables for script readings.",
+    "workshop-notes.txt": "The workshop team at Mành Tre ties ribbons around the wrists of touring puppets. A blue ribbon means the control strings still need balancing. A yellow ribbon marks a puppet ready for a costume fitting. File requests for replacement hands in the tray marked Small Castings. The workshop closes the repair list for Friday's performance at 10 am on Thursday.",
+    "tour-freight.txt": "The Mành Tre freight crew handles scenery for visiting companies. Before sealing each case, send the dispatcher a photograph of its contents. Deliver packed scenery cases to the arch beside the paint store by 3 pm on Tuesday. The outbound truck leaves every Wednesday. Empty cases coming back from tour go straight to the loading bay.",
+    "audio-description.txt": "At Mành Tre, audience members can listen to a live description of the action on stage. Collect a headset for audio description at the kiosk under the brass clock. The commentator begins eight minutes before the house lights dim. At the end of the show, leave working headsets in the green bin by the exit. Hand faulty headsets directly to the sound technician.",
+    "don-doan-truong.txt": "Nhà hát Mành Tre dành suất sáng thứ Năm cho các đoàn học sinh. Các trường báo sĩ số chính thức cho nhà hát chậm nhất vào 16 giờ thứ Hai cùng tuần. Xe đưa đón học sinh đỗ ở bãi dưới chân cầu Vẹt. Khi đến sảnh, giáo viên chủ nhiệm nhận một bộ thẻ màu cho cả lớp tại quầy đón đoàn.",
+    "kho-phuc-trang.txt": "Kho phục trang của Nhà hát Mành Tre chia đồ theo từng vở. Áo thêu của vở Giếng Sao được treo trong tủ gỗ có hình trăng khuyết. Tổ may nhận yêu cầu sửa phục trang qua cuốn sổ bìa vải ở cửa kho. Với mỗi món cần sửa, người phụ trách ghi tên vở và số hiệu con rối. Sau buổi diễn, đồ bị ẩm được hong trên giá tre cạnh cửa sổ.",
+    "phong-thu.txt": "Nhóm lồng tiếng của Nhà hát Mành Tre đăng ký dùng phòng thu Lục Lạc trên bảng tin sau sân khấu. Phòng ngừng thu từ 11 giờ đến 13 giờ hằng ngày vì tiếng máy của xưởng mộc. Kỹ thuật viên lưu các bản thu lời thoại đã duyệt trong thư mục Giọng Diễn. Các bản đọc thử được giữ lại trong 14 ngày.",
+    "quay-luu-niem.txt": "Quầy lưu niệm ở sảnh Nhà hát Mành Tre mở cửa ngay sau khi kết thúc suất diễn đầu tiên trong ngày. Khách mua bộ rối giấy được tặng một tờ hướng dẫn làm sân khấu tí hon. Khi đổi một bộ rối giấy bị thiếu mảnh, khách cần mang theo vỏ hộp có dấu của quầy. Bưu thiếp minh họa vở Giếng Sao được bày ở kệ sát lối ra."
+  },
+  "cases": [
+    {
+      "lang": "en",
+      "question": "When does a tentative reservation for the Loft lapse?",
+      "source": "rehearsal-rooms.txt",
+      "evidence": "A provisional hold on the Loft expires at noon on the second working day after it was entered."
+    },
+    {
+      "lang": "en",
+      "question": "What is the weight limit for a case of scenery going on tour?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "One of the puppets has a blue ribbon on its wrist. What work is left to do?",
+      "source": "workshop-notes.txt",
+      "evidence": "A blue ribbon means the control strings still need balancing."
+    },
+    {
+      "lang": "en",
+      "question": "How far ahead of the lights going down does the audio description start?",
+      "source": "audio-description.txt",
+      "evidence": "The commentator begins eight minutes before the house lights dim."
+    },
+    {
+      "lang": "en",
+      "question": "How many actors can rehearse in the Loft at once?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "Which day of the week does the truck take visiting companies' scenery out?",
+      "source": "tour-freight.txt",
+      "evidence": "The outbound truck leaves every Wednesday."
+    },
+    {
+      "lang": "en",
+      "question": "Who can approve a late addition to the repair list for Friday's show?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "My headset cut out during the show. Who should I give it to afterwards?",
+      "source": "audio-description.txt",
+      "evidence": "Hand faulty headsets directly to the sound technician."
+    },
+    {
+      "lang": "en",
+      "question": "Which rehearsal room has curtains that block out daylight?",
+      "source": "rehearsal-rooms.txt",
+      "evidence": "The Screen Room is the only rehearsal space fitted with blackout curtains."
+    },
+    {
+      "lang": "en",
+      "question": "Can a visiting company track its scenery while the truck is on the road?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "Where do I put an order for spare puppet hands?",
+      "source": "workshop-notes.txt",
+      "evidence": "File requests for replacement hands in the tray marked Small Castings."
+    },
+    {
+      "lang": "en",
+      "question": "How many audio description headsets can we reserve for a group?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "What does the dispatcher need from us before we close up each scenery case?",
+      "source": "tour-freight.txt",
+      "evidence": "Before sealing each case, send the dispatcher a photograph of its contents."
+    },
+    {
+      "lang": "en",
+      "question": "What document do I need to add to the calendar to make my Loft booking definite?",
+      "source": "rehearsal-rooms.txt",
+      "evidence": "To confirm the Loft, attach the approved call sheet to the calendar entry."
+    },
+    {
+      "lang": "en",
+      "question": "What's the hourly rate for the Screen Room?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "Where can I pick up a headset to hear the description of what's happening on stage?",
+      "source": "audio-description.txt",
+      "evidence": "Collect a headset for audio description at the kiosk under the brass clock."
+    },
+    {
+      "lang": "en",
+      "question": "What material does the workshop use to make replacement hands?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "Our scenery is packed and ready to go on tour. Where should we drop off the cases?",
+      "source": "tour-freight.txt",
+      "evidence": "Deliver packed scenery cases to the arch beside the paint store by 3 pm on Tuesday."
+    },
+    {
+      "lang": "en",
+      "question": "Is audio description available in more than one language?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "en",
+      "question": "What's the deadline for getting a puppet on the workshop's list of repairs for the Friday show?",
+      "source": "workshop-notes.txt",
+      "evidence": "The workshop closes the repair list for Friday's performance at 10 am on Thursday."
+    },
+    {
+      "lang": "vi",
+      "question": "Hạn cuối để trường chốt số học sinh đi xem rối với nhà hát là khi nào?",
+      "source": "don-doan-truong.txt",
+      "evidence": "Các trường báo sĩ số chính thức cho nhà hát chậm nhất vào 16 giờ thứ Hai cùng tuần."
+    },
+    {
+      "lang": "vi",
+      "question": "Ai giữ chìa khóa kho phục trang?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Mua bộ rối giấy ở quầy lưu niệm thì được tặng kèm gì?",
+      "source": "quay-luu-niem.txt",
+      "evidence": "Khách mua bộ rối giấy được tặng một tờ hướng dẫn làm sân khấu tí hon."
+    },
+    {
+      "lang": "vi",
+      "question": "Ai có quyền duyệt bản thu lời thoại cho nhóm lồng tiếng?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Muốn nhờ tổ may sửa váy cho rối thì ghi yêu cầu vào đâu?",
+      "source": "kho-phuc-trang.txt",
+      "evidence": "Tổ may nhận yêu cầu sửa phục trang qua cuốn sổ bìa vải ở cửa kho."
+    },
+    {
+      "lang": "vi",
+      "question": "Xe chở các em đến xem biểu diễn thì đỗ ở đâu?",
+      "source": "don-doan-truong.txt",
+      "evidence": "Xe đưa đón học sinh đỗ ở bãi dưới chân cầu Vẹt."
+    },
+    {
+      "lang": "vi",
+      "question": "Quầy lưu niệm có gửi hàng đi tỉnh khác không?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Hằng ngày phòng thu Lục Lạc phải nghỉ vào khung giờ nào do tiếng ồn?",
+      "source": "phong-thu.txt",
+      "evidence": "Phòng ngừng thu từ 11 giờ đến 13 giờ hằng ngày vì tiếng máy của xưởng mộc."
+    },
+    {
+      "lang": "vi",
+      "question": "Mỗi lớp được bao nhiêu giáo viên đi xem cùng mà không mất tiền vé?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Bộ rối giấy của tôi thiếu một chi tiết. Lúc đi đổi tôi phải đem theo gì?",
+      "source": "quay-luu-niem.txt",
+      "evidence": "Khi đổi một bộ rối giấy bị thiếu mảnh, khách cần mang theo vỏ hộp có dấu của quầy."
+    },
+    {
+      "lang": "vi",
+      "question": "Mỗi món đồ gửi sửa cần ghi những thông tin gì để tổ may biết là của con rối nào?",
+      "source": "kho-phuc-trang.txt",
+      "evidence": "Với mỗi món cần sửa, người phụ trách ghi tên vở và số hiệu con rối."
+    },
+    {
+      "lang": "vi",
+      "question": "Phòng thu Lục Lạc có bao nhiêu micrô?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Nhà hát có suất diễn riêng cho các đoàn trường học vào buổi nào?",
+      "source": "don-doan-truong.txt",
+      "evidence": "Nhà hát Mành Tre dành suất sáng thứ Năm cho các đoàn học sinh."
+    },
+    {
+      "lang": "vi",
+      "question": "Tôi tìm lời thoại đã được duyệt ở thư mục nào?",
+      "source": "phong-thu.txt",
+      "evidence": "Kỹ thuật viên lưu các bản thu lời thoại đã duyệt trong thư mục Giọng Diễn."
+    },
+    {
+      "lang": "vi",
+      "question": "Quầy lưu niệm còn bao nhiêu bộ rối giấy để bán?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Trong kho phục trang, tủ nào đựng áo thêu dùng cho vở Giếng Sao?",
+      "source": "kho-phuc-trang.txt",
+      "evidence": "Áo thêu của vở Giếng Sao được treo trong tủ gỗ có hình trăng khuyết."
+    },
+    {
+      "lang": "vi",
+      "question": "Nếu trời mưa thì đoàn học sinh có được đổi ngày xem không?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Quầy bán đồ kỷ niệm ở sảnh bắt đầu đón khách lúc nào?",
+      "source": "quay-luu-niem.txt",
+      "evidence": "Quầy lưu niệm ở sảnh Nhà hát Mành Tre mở cửa ngay sau khi kết thúc suất diễn đầu tiên trong ngày."
+    },
+    {
+      "lang": "vi",
+      "question": "Tổ may thường mất mấy ngày để sửa xong một chiếc áo cho rối?",
+      "source": null,
+      "evidence": null
+    },
+    {
+      "lang": "vi",
+      "question": "Phòng thu lưu bản đọc thử trong bao lâu?",
+      "source": "phong-thu.txt",
+      "evidence": "Các bản đọc thử được giữ lại trong 14 ngày."
+    }
+  ]
+}

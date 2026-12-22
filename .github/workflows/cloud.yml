@@ -1,0 +1,69 @@
+name: Atlas Cloud verification
+
+# A maintainer starts this on a reviewed revision. Nothing is pushed or deployed.
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      ATLAS_IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.14"
+      - name: Install clean application and test dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/atlas-venv"
+          source "$RUNNER_TEMP/atlas-venv/bin/activate"
+          python -m pip install --only-binary=:all: -r requirements.txt -r requirements-test.txt
+          python -m pip check
+          python -m pip freeze > "$RUNNER_TEMP/atlas-resolved.txt"
+      - name: Run private and cloud tests
+        run: |
+          source "$RUNNER_TEMP/atlas-venv/bin/activate"
+          python -X utf8 -m unittest discover -s tests -q
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export ATLAS_TEST_PYTHON="$RUNNER_TEMP/atlas-venv/bin/python"
+          export ATLAS_TEST_CHROMIUM="$(command -v google-chrome)"
+          test -x "$ATLAS_TEST_CHROMIUM"
+          node --test tests/web/*.test.js tests/cloud/*.test.js
+      - name: Verify build boundary and run the CPU path
+        run: |
+          source "$RUNNER_TEMP/atlas-venv/bin/activate"
+          python deploy/cloud/stage.py
+          python deploy/cloud/stage.py --check
+          python -I -B deploy/cloud/smoke.py
+      - name: Exercise the loopback-only container and a database snapshot
+        run: |
+          compose() {
+            docker compose --env-file deploy/cloud/defaults.env -p "atlas-${GITHUB_RUN_ID}" -f deploy/cloud/compose.yaml "$@"
+          }
+          compose config --quiet
+          compose build
+          trap 'compose down' EXIT
+          compose up --no-build --wait --wait-timeout 120
+          curl -fsS --max-time 5 http://127.0.0.1:8080/health
+          curl -fsS --max-time 5 http://127.0.0.1:8080/ready
+          compose exec -T atlas python cloud.py backup /state/ci-backup.db
+          compose exec -T atlas python cloud.py --db /state/ci-restore.db restore /state/ci-backup.db
+          compose exec -T atlas python -m pip freeze > "$RUNNER_TEMP/atlas-image.txt"
+      - name: Check resolved packages against published advisories
+        run: |
+          python -m venv "$RUNNER_TEMP/scanner"
+          source "$RUNNER_TEMP/scanner/bin/activate"
+          python -m pip install pip-audit==2.10.1
+          python -m pip_audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/atlas-resolved.txt"
+          python -m pip_audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/atlas-image.txt"

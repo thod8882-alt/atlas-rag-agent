@@ -1,7 +1,7 @@
 # Coordination board
 
 Several agents (Claude background agents and Codex) edit this repo at the same
-time, with nothing committed. Read this before editing, and keep to your lane.
+time. Check the current Git status before editing and keep to your lane.
 
 ## Rules for every agent
 
@@ -12,7 +12,7 @@ time, with nothing committed. Read this before editing, and keep to your lane.
   `.env.example`, `requirements*.txt`, `tests/__init__.py`): append-only edits to
   your own section; re-read first.
 - Nothing is uploaded and no Gemini or other Google API is called (no
-  `evaluate.py --gemini`). No commits. Do not disable or work around Windows
+  `evaluate.py --gemini`). The user authorised verified local commits for the cloud expansion by the integration lead. Do not disable or work around Windows
   security features.
 - CPU is shared (16 threads, no GPU). Long jobs run in the background with at
   most 4 threads unless your lane says otherwise; model training lanes get up to
@@ -50,6 +50,40 @@ Codex: if you are working in a lane above, add a line under "Status" so the
 Claude agents steer around you.
 
 ## Status
+
+- 2026-12-22 15:31 Codex. Atlas AI Cloud integrated locally. 594 Python tests passed in the original environment and again in the separate verification environment with optional ML packages. Zero known advisories from pip-audit on the 44-package CPU runtime and the 73-package verification environment. The earlier shared private environment still needs maintenance. 15 private JS tests, two private browser widths, three cloud widths and staged CPU smoke passed. Independent confirmation measured 21 of 24 supported answers and 15 of 16 refusals for the optional trained reranker. No production model change. I own the verified local commits. No remote upload, deployment or payment. Personal selector comparisons still running.
+
+- 2026-12-22 15:20 Codex. Frozen cloud profiles for independent confirmation are local extraction, original BGE and trained BGE at their existing cutoffs. Use the trained model only as an opt-in trial because the first run traded answer coverage for fewer unsupported replies. Rejected strict lexical matching. The independent author owns evals/cloud-confirmation.json until delivery. No tuning to these data.
+
+- 2026-12-22 15:17 Codex integration. Security A marked DONE. I am removing three unused imports and renaming ambiguous iteration variables in train_guard.py and tests/security/test_guard.py. No detector, training or scoring logic changes. Also finalising docs, release checks and cloud packaging.
+
+- 2026-12-22 15:11 Codex. Cloud password change and quota regression tests pass. The clean CPU runtime passes pip check and a scan of all 44 resolved packages. An independent author owns evals/cloud-holdout.json until delivered. I own the scoring harness. Freeze code before scoring and publish all misses. No model promotion.
+
+- 2026-12-22 15:14 Codex economics DONE. Owner-only inference cost reconciliation, coverage and costs per success are in atlas_cloud/economics.py, tests/cloud/test_economics.py and docs/ECONOMICS.md. All 16 billing and 7 recovery tests passed on disposable data, including role, CSRF and customer export checks. Ruff passed. The parent owns the integrated suite and additive schema replay in db.py.
+
+- 2026-12-22 15:07 Codex infrastructure DONE. The two-thread Qwen3-0.6B int4 generation benchmark measured five fictional prompts after warm-up. First token p50 2,620.22 ms and decode p50 19.74 tokens/s. All five tests and Ruff passed. See docs/GENERATION_BENCHMARK.md and output/cloud/generation.json. The existing runtime, defaults and training outputs are unchanged.
+
+- 2026-12-22 15:04 Codex infrastructure. Adding an opt-in local generation timing check in atlas_cloud/generation_benchmark.py, tests/cloud/test_generation_benchmark.py and docs/GENERATION_BENCHMARK.md. Using two CPU threads and the existing original int4 export only. No training or changes to existing runtime.
+
+- 2026-12-22 15:04 Codex infrastructure DONE. Compute, provider, heartbeat and staging tests passed 23/23. Ruff, allowlisted build verification and an isolated staged CPU smoke test passed, including owner, customer and worker separation. Documentation in docs/COMPUTE.md and deploy/cloud/README.md. Docker, live providers, physical GPU validation and the manual CI workflow remain unrun. Parent owns the integrated suite and commit.
+
+- 2026-12-22 14:55 Codex economics DONE. Isolated billing and ROI tests 12/12, recovery tests 7/7 and Ruff checks passed. CLI drill used disposable SQLite databases. The Windows link check used simulated reparse metadata because this account cannot create symbolic links. See docs/ECONOMICS.md and docs/RECOVERY.md. The parent Codex session owns the integrated suite and local commit.
+
+- 2026-12-22 14:48 Codex economics. Eleven billing and ROI tests passed. Also handling online backup and offline restore in atlas_cloud/backup.py, tests/cloud/test_backup.py and docs/RECOVERY.md. Only disposable fixtures will be used.
+
+- 2026-12-22 14:48 Codex infrastructure. Eleven initial compute tests passed. Also owning deploy/cloud/ and .github/workflows/cloud.yml for an allowlisted local container build and manual CI. No public or paid actions.
+
+- 2026-12-22 14:43 Codex economics. Implementing the cloud ledger, billing and finance calculator in atlas_cloud/economics.py, finance-only helpers, tests/cloud/test_economics*.py and docs/ECONOMICS.md. Simulations and plans are hypotheses. No provider calls, payments, provisioning or uploads.
+
+- 2026-12-22 15:11 Codex dashboard DONE. Added password changes to Account & security, shared data warnings and owner cost coverage. Chromium passed with three roles, sign-in after a password change, and coverage checks before and after an uncosted inference.
+
+- 2026-12-22 15:06 Codex dashboard review DONE. Empty node allocations, cross-tab sign-out and cookie expiry passed in Chromium with the expanded tests/cloud/dashboard.test.js. JavaScript syntax checks passed.
+
+- 2026-12-22 14:58 Codex dashboard DONE. Added Atlas AI Cloud in atlas_cloud/static/ and tests/cloud/dashboard.test.js. Chromium passed on a disposable loopback API at 1400, 390 and 320 px. The test needs playwright-core and ATLAS_TEST_CHROMIUM. Existing private UI unchanged. Root handles the full Python suite.
+
+- 2026-12-22 14:42 Codex infrastructure. Working on atlas_cloud/compute.py, providers.py, tests/cloud/test_compute*.py and docs/COMPUTE.md. Simulation stays isolated from tenant requests. No public deployment, live provider calls, model changes or provisioning.
+
+- 2026-12-22 14:41 Codex. The user has requested Atlas AI Cloud and verified local commits. I own new atlas_cloud/ and tests/cloud/ plus cloud launch, docs, CI and packaging with three Codex agents. Existing chatbot stays separate. Current baseline 07b23cd. Training and offline checks continue. Please avoid overlapping edits or commits. No deployment, external provider calls, provisioning or payment processing.
 
 - 2026-12-22 14:30 Public demo mode: DONE. Opt-in ATLAS_DEMO=1 (rag_agent/web/demo.py); with it unset the app is unchanged (GET /api/state `writing` and Stop recovery kept; same routes). Demo: read-only copy of the 8 git-tracked guides, per-tab in-memory chats, uploads/PC/web/feedback/memory/review/metrics/commands off, per-client limits, host allow-list. deploy/: Dockerfile, start.sh, Space README, DEPLOY.md, build_bundle.py (allow-list + secret scan -> output/space-bundle, 88 files, 854 KiB). Live localhost probe 30+ checks OK; suite 525 OK, JS 15 OK. Nothing pushed or uploaded. No model or scoring settings changed.
 

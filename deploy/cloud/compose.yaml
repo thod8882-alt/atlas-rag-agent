@@ -1,0 +1,29 @@
+name: atlas-cloud
+services:
+  atlas:
+    image: atlas-cloud:${ATLAS_IMAGE_TAG:-local}
+    pull_policy: never
+    build:
+      context: ../../output/cloud-context
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ATLAS_CLOUD_DB: /state/cloud.db
+      ATLAS_CLOUD_ALLOW_EGRESS: "no"
+      ATLAS_CLOUD_REQUIRE_SCAN: "${ATLAS_CLOUD_REQUIRE_SCAN:-0}"
+    volumes:
+      - cloud-data:/state
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "10001:10001"
+    pids_limit: 128
+    init: true
+    stop_grace_period: 45s
+    restart: unless-stopped
+volumes:
+  cloud-data:

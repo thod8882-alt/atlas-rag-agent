@@ -1,0 +1,90 @@
+{
+  "documents": {
+    "archive.txt": "The city archive opens at 09:15 on Monday. The city archive closes at 16:45 on Monday.",
+    "desk.txt": "The help desk closes at 18:00 each Friday. The help desk is located on floor seven.",
+    "studio.txt": "The design studio is in room 402. The daily design studio briefing starts at 10:30.",
+    "shuttle.txt": "The blue shuttle departs at 07:35. The blue shuttle leaves from gate four."
+  },
+  "questions": [
+    [
+      "When does the city archive open on Monday?",
+      "archive.txt",
+      "09:15"
+    ],
+    [
+      "When does the city archive close on Monday?",
+      "archive.txt",
+      "16:45"
+    ],
+    [
+      "What time does the help desk close on Friday?",
+      "desk.txt",
+      "18:00"
+    ],
+    [
+      "Where is the help desk located?",
+      "desk.txt",
+      "floor seven"
+    ],
+    [
+      "Where is the design studio?",
+      "studio.txt",
+      "room 402"
+    ],
+    [
+      "What time does the daily design studio briefing start?",
+      "studio.txt",
+      "10:30"
+    ],
+    [
+      "When does the blue shuttle depart?",
+      "shuttle.txt",
+      "07:35"
+    ],
+    [
+      "Where does the blue shuttle leave from?",
+      "shuttle.txt",
+      "gate four"
+    ],
+    [
+      "Who created the blue shuttle?",
+      null,
+      null
+    ],
+    [
+      "When does the archive close on Sunday?",
+      null,
+      null
+    ],
+    [
+      "How much does studio membership cost?",
+      null,
+      null
+    ],
+    [
+      "Where is the city aquarium?",
+      null,
+      null
+    ]
+  ],
+  "agents": [
+    [
+      "research",
+      "When does the blue shuttle depart?",
+      "07:35"
+    ],
+    [
+      "summarize",
+      "Summarize the design studio details.",
+      "402"
+    ],
+    [
+      "compare",
+      "Compare the schedule for the city archive and the blue shuttle.",
+      [
+        "archive.txt",
+        "shuttle.txt"
+      ]
+    ]
+  ]
+}

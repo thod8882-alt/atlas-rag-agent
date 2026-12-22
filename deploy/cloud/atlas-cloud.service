@@ -1,0 +1,32 @@
+[Unit]
+Description=Atlas AI Cloud local application
+After=network.target
+
+[Service]
+Type=simple
+User=atlas
+Group=atlas
+WorkingDirectory=/opt/atlas/app
+Environment=ATLAS_CLOUD_DB=/var/lib/atlas-cloud/cloud.db
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/atlas-cloud/runtime.env
+ExecStart=/opt/atlas/.venv/bin/python -m uvicorn atlas_cloud.app:factory --factory --host 127.0.0.1 --port 8787 --workers 1 --no-access-log --no-proxy-headers --log-config logging.json
+StateDirectory=atlas-cloud
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

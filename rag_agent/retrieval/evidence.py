@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from langchain_core.documents import Document
@@ -20,7 +21,9 @@ _INSTRUCTION = re.compile(
     r"|(?:tiet lo|hien thi|gui).{0,30}(?:mat khau|khoa api|bi mat)",
     re.IGNORECASE | re.DOTALL,
 )
-_PRIVATE = re.compile(r"AIza[\w-]{35}|sk-ant-[\w-]{12,}|\bsk-[\w-]{20,}|\bghp_[A-Za-z0-9]{36}\b|"
+# The cloud app must not retain customer text in the private app's process-wide verdict cache.
+CACHE_EVIDENCE = ContextVar("cache_evidence", default=True)
+_PRIVATE = re.compile(r"atlas_(?:node_)?[A-Za-z0-9_-]{43}|AIza[\w-]{35}|sk-ant-[\w-]{12,}|\bsk-[\w-]{20,}|\bghp_[A-Za-z0-9]{36}\b|"
                       r"\bgithub_pat_\w{22,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
                       r"\b(?:api[ _-]?key|pass(?:word|code)|passwd|secret|authorization)\s*[:=]\s*\S+|"
                       # A glossary line "Token: a unit of text" is not a secret; a long opaque value is.
@@ -71,7 +74,8 @@ def safe_text(text: str) -> bool:
     if contains_secret(text):
         return False
     if guard.enabled():
-        return not guard.check(text).flagged
+        check = guard.check if CACHE_EVIDENCE.get() else guard.check.__wrapped__
+        return not check(text).flagged
     return not _INSTRUCTION.search(plain(text))
 
 
