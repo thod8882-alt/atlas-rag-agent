@@ -13,7 +13,6 @@ from rag_agent.assistant.coordinator import decompose
 from rag_agent.retrieval.advanced_search import expand_query
 from rag_agent.retrieval.critique import concepts, conflict, discrepancy, relevance, review, sentences
 from rag_agent.retrieval.evidence import Passage, passages, verify_quote
-from rag_agent.retrieval.games import game_question
 from rag_agent.retrieval.reranking import candidate_limit, enabled, rerank
 from rag_agent.retrieval.search import LocalIndex
 from rag_agent.ranking.neural import EnhancedStore
@@ -205,15 +204,8 @@ def report(store: EnhancedStore, question: str, mode: str = "research") -> dict[
     sections: list[str] = []
     sources: list[str] = []
     record: list[dict[str, Any]] = []
-    prior: list[dict[str, str]] = []
     for i, topic in enumerate(topics, 1):
-        scoped, clarification = game_question(topic, prior)
-        prior.append({"role": "user", "content": topic})
-        if clarification:
-            lines, refs = [clarification], []
-            diagnostics = {"supported": False, "reformulated": False, "conflict": False, "compared": 0}
-        else:
-            lines, refs, diagnostics = workers.investigate(scoped, mode)
+        lines, refs, diagnostics = workers.investigate(topic, mode)
         heading = f"{i}. {topic}" if len(topics) > 1 else ""
         sections.append("\n".join(([heading] if heading else []) + lines))
         sources.extend(refs)

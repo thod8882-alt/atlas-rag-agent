@@ -1,15 +1,13 @@
 """Portable ranker weights. Only numeric parameters are read from the JSON file."""
 
-import json
 from pathlib import Path
-from typing import Any
-from uuid import uuid4
 
 import numpy as np
 from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict
 
 from rag_agent.config import MODEL_REVISION, RANKER_PATH, encoder_ready
+from rag_agent.model_release import save_json as save_json
 
 FEATURES = ("tfidf", "bm25", "semantic")
 FORMAT = 1
@@ -21,18 +19,6 @@ class _SavedWeights(BaseModel):
     model_revision: str
     features: list[str]
     weights: list[float]
-
-
-def save_json(path: Path, data: dict[str, Any]) -> None:
-    """Write complete UTF-8 JSON before publishing it to other processes."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(f".{uuid4().hex}.tmp")
-    try:
-        temp.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
-                        encoding="utf-8")
-        temp.replace(path)
-    finally:
-        temp.unlink(missing_ok=True)
 
 
 def load_weights(path: Path = RANKER_PATH) -> NDArray[np.float64]:

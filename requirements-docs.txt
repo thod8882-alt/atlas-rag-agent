@@ -1,0 +1,2 @@
+# Optional offline HTML guide builder
+markdown-it-py==4.4.0

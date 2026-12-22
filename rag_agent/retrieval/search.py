@@ -20,7 +20,10 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.vectorstores import VectorStore
 from numpy.typing import NDArray
 
-from rag_agent.config import LOCAL_EMBEDDING_MODEL, MODEL_DIR, MODEL_REVISION, encoder_ready
+from rag_agent.config import (
+    BGE_MODEL, BGE_REVISION, LOCAL_EMBEDDING_MODEL, MODEL_DIR, MODEL_REVISION, MY_MODEL, encoder_ready,
+)
+from rag_agent.retrieval import bge, custom
 from rag_agent.ranking.ranker import load_weights
 from rag_agent.ranking.ranking_math import BM25, cosine_similarity
 
@@ -28,7 +31,10 @@ logger = logging.getLogger(__name__)
 STOP_WORDS = frozenset(
     "a an and are can do does for from how i in is it of on the to what when where why with".split()
 )
-LOCAL_MODELS = (LOCAL_EMBEDDING_MODEL, "local-hybrid", "local-semantic", "local-bm25", "local-trained")
+TRAINING_MODES = (LOCAL_EMBEDDING_MODEL, "local-hybrid", "local-semantic", "local-bm25", "local-trained")
+LOCAL_MODELS = (*TRAINING_MODES, BGE_MODEL, MY_MODEL)
+# Modes that rank by embedding similarity alone.
+DENSE_ONLY = {"local-semantic", BGE_MODEL, MY_MODEL}
 CACHE_VERSION = 1
 
 
@@ -67,7 +73,7 @@ def _fit(texts: list[str]) -> tuple[dict[str, str], list[dict[str, float]]]:
     df = Counter(w for row in counts for w in row)
     idf = {w: 1 + log((1 + len(texts)) / (1 + n)) for w, n in df.items()}
     vectors: list[dict[str, float]] = []
-    for text, row in zip(texts, counts):
+    for text, row in zip(texts, counts, strict=True):
         body = _unit({w: (1 + log(n)) * idf[w] for w, n in row.items()})
         for heading in re.findall(r"^#{1,6}[ \t]+(.+)$", text, re.MULTILINE):
             terms = {aliases.get(w, w) for w in _words(heading)}
@@ -104,7 +110,15 @@ def encode_texts(texts: list[str]) -> NDArray[np.float32]:
 
 
 def _fingerprint(chunks: list[Document], mode: str) -> str:
-    key = hashlib.sha256(f"{CACHE_VERSION}-{mode}-{MODEL_REVISION}".encode())
+    if mode == BGE_MODEL:
+        revision = f"{BGE_REVISION}-{bge.ENCODING}"
+    elif mode == MY_MODEL:
+        # Retraining or changed encoding settings change the key, so stale vectors are never reused.
+        details = custom.info()
+        revision = f"{details['version']}-{custom.encoding(details['base'])}"
+    else:
+        revision = MODEL_REVISION
+    key = hashlib.sha256(f"{CACHE_VERSION}-{mode}-{revision}".encode())
     for doc in chunks:
         key.update(json.dumps([doc.metadata.get("source"), doc.page_content],
                               ensure_ascii=False).encode())
@@ -119,6 +133,13 @@ class LocalIndex(VectorStore):
         *, embedding: Embeddings | None = None, weights: NDArray[np.float64] | None = None,
     ) -> None:
         self.docs = chunks
+        # Some models encode questions and passages differently (e5 uses "query: " and "passage: ").
+        self._encoder = bge.encode if mode == BGE_MODEL else _encode
+        self._query_encoder = self._encoder
+        self.min_similarity = 0.30
+        if mode == MY_MODEL:
+            self._encoder, self._query_encoder = custom.encode_passages, custom.encode_queries
+            self.min_similarity = float(custom.info()["min_similarity"])
         self._embedding = embedding
         if embedding is not None and cache_file is not None:
             raise ValueError("Only named local models support persistent caching.")
@@ -143,7 +164,7 @@ class LocalIndex(VectorStore):
                 matrix = np.asarray(embedding.embed_documents(texts), dtype=np.float32)
                 self.dense = matrix / np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-12)
             elif mode not in (LOCAL_EMBEDDING_MODEL, "local-bm25"):
-                self.dense = _encode(texts)
+                self.dense = self._encoder(texts)
             else:
                 self.dense = np.empty((len(chunks), 0), dtype=np.float32)
             if cache_file:
@@ -203,7 +224,7 @@ class LocalIndex(VectorStore):
         tfidf = [sum(row[t] for t in sorted(known.intersection(row))) / query_norm
                  for row in self.vectors]
         bm25 = self.bm25.score(tokens)
-        semantic = cosine_similarity(_encode([query])[0], self.dense)
+        semantic = cosine_similarity(self._query_encoder([query])[0], self.dense)
         # Compress unbounded BM25 scores to [0, 1) before learning the mix.
         return np.column_stack((tfidf, bm25 / (1.0 + bm25), semantic))
 
@@ -237,7 +258,7 @@ class LocalIndex(VectorStore):
             vector = np.asarray(self._embedding.embed_query(query), dtype=np.float32)
             semantic = self.dense @ (vector / max(float(np.linalg.norm(vector)), 1e-12))
         elif self.dense.shape[1]:
-            semantic = self.dense @ _encode([query])[0]
+            semantic = self.dense @ self._query_encoder([query])[0]
         else:
             semantic = np.zeros(len(self.docs))
         ranked: list[tuple[float, int]] = []
@@ -245,9 +266,9 @@ class LocalIndex(VectorStore):
             common = terms.intersection(row)
             meaning = float(semantic[index])
             lexical = sum(row[t] for t in common) / sqrt(len(terms) or 1)
-            if self.mode == "local-semantic":
+            if self.mode in DENSE_ONLY:
                 score = meaning
-                if meaning < 0.30:
+                if meaning < self.min_similarity:
                     continue
             else:
                 if not common and meaning < 0.30:

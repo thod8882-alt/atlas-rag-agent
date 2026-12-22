@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from rag_agent.config import MODEL_REVISION, RANKER_PATH, ROOT, TOP_K, TRAINING_DIR
-from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.retrieval.search import TRAINING_MODES, LocalIndex
 from rag_agent.ranking.ranker import FEATURES, FORMAT, save_json
 from rag_agent.ranking.training import evaluate_index, load_dataset, train_weights
 
@@ -27,14 +27,14 @@ def train(
     if not np.isfinite(weights).all() or not np.isfinite(losses).all() or losses[-1] >= losses[0]:
         raise ValueError("Training did not lower the loss. Check the examples and learning rate.")
     print(f"Regularized training loss {losses[0]:.4f} -> {losses[-1]:.4f}")
-    print("Learned weights", ", ".join(f"{name}={w:.4f}" for name, w in zip(FEATURES, weights)))
+    print("Learned weights", ", ".join(f"{name}={w:.4f}" for name, w in zip(FEATURES, weights, strict=True)))
     model = {
         "format": FORMAT, "model_revision": MODEL_REVISION, "features": list(FEATURES),
         "weights": weights.tolist(), "training_questions": len(data.train), "settings": settings,
     }
     results: dict[str, Any] = {}
     print(f"\n{'Method':<18} {'Top 1':>7} {'P@'+str(TOP_K):>8} {'R@'+str(TOP_K):>8} {'MRR':>8}  Empty on unknown")
-    for name in LOCAL_MODELS:
+    for name in TRAINING_MODES:
         index = LocalIndex(data.docs, name, weights=weights if name == "local-trained" else None)
         scores = evaluate_index(index, data.test, TOP_K)
         results[name] = scores

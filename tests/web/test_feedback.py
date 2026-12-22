@@ -81,6 +81,30 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.approve(key), 409)
         self.assertEqual(self.client.get("/api/review").json()["items"][0]["reason"], "Source changed")
 
+    def test_legacy_preview_alias_cannot_replace_an_approved_training_source(self) -> None:
+        key = self.save()
+        self.assertEqual(self.approve(key), 200)
+        self.store.delete_document(self.apple["id"])
+        atlas = self.store.data_dir / "Atlas"
+        atlas.mkdir()
+        (atlas / "red.md").write_text("fruit apple", encoding="utf-8")
+
+        # Historical citations can still be previewed, but the old label no longer exists.
+        self.assertEqual(self.store.document_text("red.md"), "fruit apple")
+        self.assertEqual(self.client.get("/api/review").json()["items"][0]["reason"], "Source changed")
+        self.assertEqual(approved_examples(self.store), [])
+        self.assertEqual(self.approve(key), 409)
+        updated = self.save(correction="Atlas/red.md")
+        self.assertEqual(self.approve(updated), 200)
+        self.assertEqual(approved_examples(self.store)[0].relevant, frozenset({"Atlas/red.md"}))
+
+    def test_unreadable_files_are_not_offered_for_corrections(self) -> None:
+        (self.store.data_dir / "broken.pdf").write_bytes(b"not a PDF")
+        params = {"chat_id": self.chat, "turn": 1}
+        choices = self.client.get("/api/review", params=params).json()["choices"]["local"]
+        self.assertNotIn("broken.pdf", choices)
+        self.assertIn("red.md", choices)
+
     def test_web_and_conflicting_corrections_never_train(self) -> None:
         web = self.store.save_turn(None, "Agent?", "No answer", [], "web")
         url = self.client.get("/api/review").json()["choices"]["web"][0]

@@ -1,6 +1,7 @@
 """Local, single-user document and conversation storage."""
 
 import json
+import logging
 import sqlite3
 import unicodedata
 from collections.abc import Generator
@@ -17,14 +18,49 @@ from zipfile import ZipFile
 from langchain_core.documents import Document
 
 from rag_agent.config import DATA_DIR, ROOT
-from rag_agent.retrieval.games import is_game_guide
+from rag_agent.retrieval.sources import html_text, json_text, kind_of
 
+logger = logging.getLogger(__name__)
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 200_000
 MAX_LIBRARY_BYTES = 1024 * 1024
 MAX_PDF_PAGES = 150
 MAX_DOCX_XML_BYTES = 8 * 1024 * 1024
-EXTENSIONS = {".md", ".txt", ".pdf", ".docx", ".csv"}
+EXTENSIONS = {".md", ".txt", ".pdf", ".docx", ".csv", ".json", ".html", ".htm"}
+
+
+def _source_key(name: str) -> str:
+    """A catalog key only. Never join a client-supplied name to a filesystem path."""
+    key = unicodedata.normalize("NFKC", name).casefold()
+    if (len(key) > 512 or not key.isprintable() or any(c in key for c in '<>:"\\|?*')
+            or any(not part or part.startswith(".") or part != part.strip() for part in key.split("/"))):
+        raise ValueError("Invalid library source name.")
+    _name_key(key.rsplit("/", 1)[-1])
+    return key
+
+
+def _catalog(directory: Path) -> dict[str, Path]:
+    files: dict[str, Path] = {}
+    if not directory.is_dir() or directory.is_symlink() or directory.is_junction():
+        return files
+    for folder, subdirs, filenames in directory.walk():
+        subdirs[:] = sorted(d for d in subdirs if not d.startswith(".")
+                            and not (folder / d).is_junction() and not (folder / d).is_symlink())
+        for name in sorted(filenames):
+            path = folder / name
+            if (name.startswith(".") or path.suffix.casefold() not in EXTENSIONS
+                    or path.is_symlink() or not path.is_file()):
+                continue
+            label = path.relative_to(directory).as_posix()
+            try:
+                key = _source_key(label)
+            except ValueError:
+                logger.warning("Skipping invalid source name %r", label)
+                continue
+            if key in files:
+                raise ValueError(f"Duplicate source name in data folder: {label}")
+            files[key] = path
+    return files
 
 
 def _name_key(name: str) -> str:
@@ -38,7 +74,9 @@ def _name_key(name: str) -> str:
         or any(c in key for c in '<>:"/\\|?*')
         or Path(key).suffix not in EXTENSIONS
     ):
-        raise ValueError("Use a plain .md, .txt, .csv, .pdf or .docx filename without a folder.")
+        raise ValueError(
+            "Use a plain .md, .txt, .pdf, .docx, .html, .json or .csv filename without a folder."
+        )
     return key
 
 
@@ -83,6 +121,11 @@ def _pdf_text(content: bytes) -> str:
 
 
 def _extract_text(name: str, content: bytes) -> str:
+    return _extract(name, content)[0]
+
+
+def _extract(name: str, content: bytes) -> tuple[str, str]:
+    """Return searchable text and the source type label."""
     if len(content) > MAX_UPLOAD_BYTES:
         raise ValueError("Files must be at most 5 MiB each.")
     extension = Path(_name_key(name)).suffix
@@ -93,6 +136,11 @@ def _extract_text(name: str, content: bytes) -> str:
             text = _docx_text(content)
         else:
             text = content.decode("utf-8-sig")
+        raw = text
+        if extension == ".json":
+            text = json_text(raw)
+        elif extension in {".html", ".htm"}:
+            text = html_text(raw)
     except UnicodeDecodeError as exc:
         raise ValueError("Expected UTF-8 text.") from exc
     except ValueError:
@@ -104,7 +152,7 @@ def _extract_text(name: str, content: bytes) -> str:
         raise ValueError(f"Files may contain at most {MAX_TEXT_CHARS:,} text characters.")
     if not text.strip() or "\x00" in text:
         raise ValueError("No readable text. Scanned images require OCR before upload.")
-    return text
+    return text, kind_of(name, raw if extension == ".json" else None)
 
 
 class Library:
@@ -115,6 +163,7 @@ class Library:
     ) -> None:
         self.db_path = Path(db_path)
         self.data_dir = Path(data_dir)
+        self._listed: dict[Path, tuple[tuple[int, ...], str]] = {}
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript("""
@@ -132,6 +181,10 @@ class Library:
                 );
                 CREATE INDEX IF NOT EXISTS chat_turns ON turns(chat_id, id);
             """)
+            # Libraries created before source types existed get the column on first open.
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(uploads)")}
+            if "kind" not in columns:
+                db.execute("ALTER TABLE uploads ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection, None, None]:
@@ -143,61 +196,93 @@ class Library:
                 yield db
 
     def _builtins(self) -> dict[str, Path]:
-        if not self.data_dir.is_dir():
-            return {}
-        files: dict[str, Path] = {}
-        for path in sorted(self.data_dir.iterdir()):
-            if path.is_symlink() or not path.is_file() or path.suffix.casefold() not in EXTENSIONS:
-                continue
-            if path.name.startswith("."):
-                continue
-            key = _name_key(path.name)
-            if key in files:
-                raise ValueError(f"Duplicate source name in game guides: {path.name}")
-            files[key] = path
-        return files
+        return _catalog(self.data_dir)
 
     @staticmethod
-    def _read_file(path: Path) -> str:
+    def _read(path: Path) -> tuple[str, str]:
         with path.open("rb") as file:
-            return _extract_text(path.name, file.read(MAX_UPLOAD_BYTES + 1))
+            return _extract(path.name, file.read(MAX_UPLOAD_BYTES + 1))
+
+    @classmethod
+    def _read_file(cls, path: Path) -> str:
+        return cls._read(path)[0]
+
+    @staticmethod
+    def _kind(row: sqlite3.Row) -> str:
+        # Uploads saved before the kind column existed fall back to the extension.
+        return row["kind"] or kind_of(row["name"])
+
+    @classmethod
+    def read_folder(cls, directory: Path) -> list[Document]:
+        """Load a folder without opening the upload database, for one-shot terminal runs."""
+        return cls._folder_documents(directory, _catalog(directory))
+
+    @classmethod
+    def _folder_documents(cls, directory: Path, files: dict[str, Path]) -> list[Document]:
+        docs: list[Document] = []
+        for path in files.values():
+            if path.suffix.casefold() == ".csv":
+                continue
+            label = path.relative_to(directory).as_posix()
+            try:
+                text, kind = cls._read(path)
+            except (OSError, ValueError) as exc:
+                logger.warning("Skipping %s: %s", label, exc)
+                continue
+            docs.append(Document(page_content=text, metadata={"source": label, "kind": kind}))
+        return docs
 
     def documents(self) -> list[Document]:
+        """Every searchable source. CSV tables stay available only for analysis commands."""
         files = self._builtins()
-        docs = [
-            Document(page_content=self._read_file(path), metadata={"source": path.name})
-            for path in files.values() if path.suffix.casefold() != ".csv"
-        ]
+        docs = self._folder_documents(self.data_dir, files)
         with self._connect() as db:
-            for row in db.execute("SELECT name, name_key, body FROM uploads ORDER BY name_key"):
+            for row in db.execute("SELECT name, name_key, body, kind FROM uploads ORDER BY name_key"):
                 if row["name_key"].endswith(".csv"):
                     continue
                 if row["name_key"] in files:
                     raise ValueError(f"Remove the upload that duplicates a built-in file: {row['name']}")
-                docs.append(Document(page_content=row["body"], metadata={"source": row["name"]}))
+                docs.append(Document(page_content=row["body"],
+                                     metadata={"source": row["name"], "kind": self._kind(row)}))
         return docs
 
     def list_documents(self) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = [
-            {
+        """Reuse type labels for unchanged files. Searches and previews always read the actual text."""
+        rows: list[dict[str, Any]] = []
+        labels = {}
+        for key, path in self._builtins().items():
+            try:
+                info = path.stat()
+                signature = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                cached = self._listed.get(path)
+                kind = cached[1] if cached and cached[0] == signature else self._read(path)[1]
+            except OSError:
+                continue
+            except ValueError:
+                kind = "Unreadable"
+            labels[path] = signature, kind
+            rows.append({
                 "id": "local-" + sha256(key.encode()).hexdigest(),
-                "name": path.name, "size": path.stat().st_size, "removable": False,
-            }
-            for key, path in self._builtins().items()
-        ]
+                "name": path.relative_to(self.data_dir).as_posix(), "size": info.st_size,
+                "removable": False, "kind": kind,
+            })
+        self._listed = labels
         with self._connect() as db:
-            for row in db.execute("SELECT id, name, size, body FROM uploads ORDER BY name_key"):
-                rows.append({"id": row["id"], "name": row["name"], "size": row["size"], "removable": True,
-                             "searchable": is_game_guide(row["name"], row["body"])})
+            for row in db.execute("SELECT id, name, size, kind FROM uploads ORDER BY name_key"):
+                rows.append({**dict(row), "kind": self._kind(row), "removable": True})
         return rows
 
     def document_text(self, name: str) -> str:
-        key = _name_key(name)
-        path = self._builtins().get(key)
+        key = _source_key(name)
+        files = self._builtins()
+        path = files.get(key)
         if path is not None:
             return self._read_file(path)
         with self._connect() as db:
             row = db.execute("SELECT body FROM uploads WHERE name_key = ?", (key,)).fetchone()
+        # Older saved chats cited the bundled Atlas files before they were grouped.
+        if row is None and "/" not in key and (legacy := files.get("atlas/" + key)):
+            return self._read_file(legacy)
         if row is None:
             raise ValueError("Document not found.")
         return row["body"]
@@ -206,7 +291,7 @@ class Library:
         key = _name_key(name)
         if key in self._builtins():
             raise ValueError("A built-in document already uses that filename.")
-        text = _extract_text(name, content)
+        text, kind = _extract(name, content)
         doc_id = uuid4().hex
         with self._connect() as db:
             # Serialize quota checks with inserts so parallel uploads cannot exceed the limit.
@@ -216,12 +301,12 @@ class Library:
                 raise ValueError("The uploaded library is limited to 1 MiB of extracted text.")
             try:
                 db.execute(
-                    "INSERT INTO uploads(id, name, name_key, size, body) VALUES (?, ?, ?, ?, ?)",
-                    (doc_id, name, key, len(content), text),
+                    "INSERT INTO uploads(id, name, name_key, size, body, kind) VALUES (?, ?, ?, ?, ?, ?)",
+                    (doc_id, name, key, len(content), text, kind),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ValueError("That filename already exists. Delete the old upload or rename this file.") from exc
-        return {"id": doc_id, "name": name, "size": len(content), "removable": True}
+        return {"id": doc_id, "name": name, "size": len(content), "removable": True, "kind": kind}
 
     def delete_document(self, id: str) -> bool:
         with self._connect() as db:
@@ -235,8 +320,14 @@ class Library:
     def save_turn(
         self, chat_id: str | None, question: str, answer: str, sources: list[str], source: str = "local"
     ) -> str:
-        if source not in ("local", "web") or not question.strip() or not answer.strip():
-            raise ValueError("Expected a question, answer and local or web source.")
+        return self.save_numbered_turn(chat_id, question, answer, sources, source)[0]
+
+    def save_numbered_turn(
+        self, chat_id: str | None, question: str, answer: str, sources: list[str], source: str = "local"
+    ) -> tuple[str, int]:
+        """Return the chat ID and the one-based turn used by the feedback API."""
+        if source not in ("general", "local", "web") or not question.strip() or not answer.strip():
+            raise ValueError("Expected a question, answer and valid chat source.")
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -258,7 +349,9 @@ class Library:
                 "INSERT INTO turns(chat_id, question, answer, sources) VALUES (?, ?, ?, ?)",
                 (chat_id, question, answer, json.dumps(sources, ensure_ascii=False)),
             )
-        return chat_id
+            # Count while this transaction still holds the write lock.
+            turn = db.execute("SELECT COUNT(*) FROM turns WHERE chat_id = ?", (chat_id,)).fetchone()[0]
+        return chat_id, turn
 
     def history(self, chat_id: str) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []

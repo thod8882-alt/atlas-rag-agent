@@ -1,0 +1,153 @@
+{
+  "about": "Multi-turn conversations built only from training-split entries (finetune.py seed 42, holdout 0.25). Each turn names the entry that answers it and a distinctive substring the answer must quote. kind: first, pronoun, ellipsis, continuation, or standalone (a new topic that must not inherit the old one). topic: words the standalone search query must contain.",
+  "conversations": [
+    {"turns": [
+      {"q": "What ranking does local-hybrid use?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid ranking", "kind": "first"},
+      {"q": "Does it need an extra install?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid extra install", "kind": "pronoun", "topic": ["local-hybrid"]},
+      {"q": "Does it work offline?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid works offline", "kind": "pronoun", "topic": ["local-hybrid"]}
+    ]},
+    {"turns": [
+      {"q": "What ranking does local-semantic use?", "entry": "Atlas/search-modes.json#local-semantic", "expect": "local-semantic ranking", "kind": "first"},
+      {"q": "And local-trained?", "entry": "Atlas/search-modes.json#local-trained", "expect": "local-trained ranking", "kind": "ellipsis", "topic": ["local-trained", "ranking"]},
+      {"q": "Does that one work offline?", "entry": "Atlas/search-modes.json#local-trained", "expect": "local-trained works offline", "kind": "pronoun", "topic": ["local-trained"]}
+    ]},
+    {"turns": [
+      {"q": "Which extra install does bge-m3 need?", "entry": "Atlas/search-modes.json#bge-m3", "expect": "bge-m3 extra install", "kind": "first"},
+      {"q": "Is it the default?", "entry": "Atlas/search-modes.json#bge-m3", "expect": "bge-m3 default", "kind": "pronoun", "topic": ["bge-m3"]}
+    ]},
+    {"turns": [
+      {"q": "Is local-tfidf the default search?", "entry": "Atlas/search-modes.json#local-tfidf", "expect": "local-tfidf default", "kind": "first"},
+      {"q": "How does it rank passages?", "entry": "Atlas/search-modes.json#local-tfidf", "expect": "local-tfidf ranking", "kind": "pronoun", "topic": ["local-tfidf"]}
+    ]},
+    {"turns": [
+      {"q": "What extra install does local-trained need?", "entry": "Atlas/search-modes.json#local-trained", "expect": "local-trained extra install", "kind": "first"},
+      {"q": "What about local-hybrid?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid extra install", "kind": "ellipsis", "topic": ["local-hybrid", "install"]}
+    ]},
+    {"turns": [
+      {"q": "What is a chunk?", "entry": "Atlas/retrieval-glossary.json#Chunk", "expect": "Chunk: a short section", "kind": "first"},
+      {"q": "Why do they overlap?", "entry": "Atlas/retrieval-glossary.json#Chunk overlap", "expect": "Chunk overlap:", "kind": "pronoun", "topic": ["chunk"]}
+    ]},
+    {"turns": [
+      {"q": "What is an embedding?", "entry": "Atlas/retrieval-glossary.json#Embedding", "expect": "Embedding: a list of numbers", "kind": "first"},
+      {"q": "How are they compared?", "entry": "Atlas/retrieval-glossary.json#Cosine similarity", "expect": "Cosine similarity:", "kind": "pronoun", "topic": ["embedding"]}
+    ]},
+    {"turns": [
+      {"q": "What is TF-IDF?", "entry": "Atlas/retrieval-glossary.json#TF-IDF", "expect": "TF-IDF: a keyword weighting", "kind": "first"},
+      {"q": "What about hybrid search?", "entry": "Atlas/retrieval-glossary.json#Hybrid search", "expect": "Hybrid search:", "kind": "ellipsis", "topic": ["hybrid search"]}
+    ]},
+    {"turns": [
+      {"q": "What is reranking?", "entry": "Atlas/retrieval-glossary.json#Reranking", "expect": "Reranking: a second ranking step", "kind": "first"},
+      {"q": "Tell me more", "entry": "Atlas/retrieval-glossary.json#Reranking", "expect": "Reranking:", "kind": "continuation", "topic": ["reranking"]}
+    ]},
+    {"turns": [
+      {"q": "What is query expansion?", "entry": "Atlas/retrieval-glossary.json#Query expansion", "expect": "Query expansion:", "kind": "first"},
+      {"q": "Why is it useful?", "entry": "Atlas/retrieval-glossary.json#Query expansion", "expect": "Query expansion:", "kind": "pronoun", "topic": ["query expansion"]}
+    ]},
+    {"turns": [
+      {"q": "What is RAG?", "entry": "Atlas/retrieval-glossary.json#Retrieval-augmented generation", "expect": "Retrieval-augmented generation: a method", "kind": "first"},
+      {"q": "And what is a chunk?", "entry": "Atlas/retrieval-glossary.json#Chunk", "expect": "Chunk: a short section", "kind": "standalone", "topic": ["chunk"]}
+    ]},
+    {"turns": [
+      {"q": "What is cosine similarity?", "entry": "Atlas/retrieval-glossary.json#Cosine similarity", "expect": "Cosine similarity:", "kind": "first"},
+      {"q": "What range does it have?", "entry": "Atlas/retrieval-glossary.json#Cosine similarity", "expect": "ranging from -1 to 1", "kind": "pronoun", "topic": ["cosine similarity"]}
+    ]},
+    {"turns": [
+      {"q": "What is hybrid search?", "entry": "Atlas/retrieval-glossary.json#Hybrid search", "expect": "Hybrid search:", "kind": "first"},
+      {"q": "Which search method in Atlas does that?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid ranking", "kind": "pronoun", "topic": ["hybrid search"]}
+    ]},
+    {"turns": [
+      {"q": "How do I turn on BGE-M3 search?", "entry": "Atlas/atlas-faq.json#How do I turn on BGE-M3 search?", "expect": "Install requirements-bge.txt", "kind": "first"},
+      {"q": "How big is the download?", "entry": "Atlas/atlas-faq.json#How big is the BGE-M3 download?", "expect": "586 MB", "kind": "ellipsis", "topic": ["bge-m3"]},
+      {"q": "Does it need a graphics card?", "entry": "Atlas/atlas-faq.json#Does BGE-M3 need a graphics card?", "expect": "runs on the CPU", "kind": "pronoun", "topic": ["bge-m3"]}
+    ]},
+    {"turns": [
+      {"q": "How do I train my own search model?", "entry": "Atlas/atlas-faq.json#How do I train my own search model?", "expect": "--dry-run", "kind": "first"},
+      {"q": "What does it learn from?", "entry": "Atlas/atlas-faq.json#What does finetune.py learn from?", "expect": "builds training questions", "kind": "pronoun", "topic": ["search model"]},
+      {"q": "Where are the scores saved?", "entry": "Atlas/atlas-faq.json#Where are the training scores saved?", "expect": "my-model-report.json", "kind": "ellipsis", "topic": ["search model"]}
+    ]},
+    {"turns": [
+      {"q": "How do I search with my own model?", "entry": "Atlas/atlas-faq.json#How do I search with my own model?", "expect": "EMBEDDING_MODEL=my-model", "kind": "first"},
+      {"q": "When does finetune.py install it?", "entry": "Atlas/atlas-faq.json#When does finetune.py install the new model?", "expect": "matches or beats BGE-M3", "kind": "pronoun", "topic": ["model"]}
+    ]},
+    {"turns": [
+      {"q": "How do I search the documents on my whole PC?", "entry": "Atlas/atlas-faq.json#How do I search the documents on my whole PC?", "expect": "ATLAS_PC_DRIVES=C:,D:", "kind": "first"},
+      {"q": "Which drives can it search?", "entry": "Atlas/atlas-faq.json#Which drives can Ask this PC search?", "expect": "fixed local drives", "kind": "pronoun", "topic": ["pc"]},
+      {"q": "How often does it rescan them?", "entry": "Atlas/atlas-faq.json#How often does Ask this PC rescan my drives?", "expect": "five minutes after each scan", "kind": "pronoun", "topic": ["pc"]}
+    ]},
+    {"turns": [
+      {"q": "How do I turn off PC search?", "entry": "Atlas/atlas-faq.json#How do I turn off PC search?", "expect": "Leave ATLAS_PC_DRIVES empty", "kind": "first"},
+      {"q": "Does it run spreadsheet macros?", "entry": "Atlas/atlas-faq.json#Does Ask this PC run spreadsheet macros?", "expect": "never runs macros", "kind": "pronoun", "topic": ["pc"]}
+    ]},
+    {"turns": [
+      {"q": "Where does the Knowledge folder come from?", "entry": "Atlas/atlas-faq.json#Where does the Knowledge folder come from?", "expect": "English and Vietnamese descriptions", "kind": "first"},
+      {"q": "How do I add a topic?", "entry": "Atlas/atlas-faq.json#How do I add a Wikidata topic?", "expect": "Edit the topics mapping", "kind": "ellipsis", "topic": ["knowledge"]},
+      {"q": "How often is it refreshed?", "entry": "Atlas/atlas-faq.json#How often does Atlas refresh Wikidata?", "expect": "every refresh_minutes", "kind": "pronoun", "topic": ["knowledge"]}
+    ]},
+    {"turns": [
+      {"q": "How do I add a Wikidata topic?", "entry": "Atlas/atlas-faq.json#How do I add a Wikidata topic?", "expect": "Edit the topics mapping", "kind": "first"},
+      {"q": "How do I download it right now?", "entry": "Atlas/atlas-faq.json#How do I download Wikidata knowledge right now?", "expect": "rag_agent.retrieval.knowledge", "kind": "pronoun", "topic": ["wikidata"]}
+    ]},
+    {"turns": [
+      {"q": "What is the Chat mode for?", "entry": "Atlas/atlas-faq.json#What is the Chat mode for?", "expect": "Chat uses Gemini for conversation", "kind": "first"},
+      {"q": "Does it need an API key?", "entry": "Atlas/atlas-faq.json#Does Chat mode need an API key?", "expect": "GEMINI_API_KEY in the .env file", "kind": "pronoun", "topic": ["chat mode"]},
+      {"q": "What does it send to Gemini?", "entry": "Atlas/atlas-faq.json#What does Chat mode send to Gemini?", "expect": "up to three recent exchanges", "kind": "pronoun", "topic": ["chat mode"]}
+    ]},
+    {"turns": [
+      {"q": "Which Gemini model does Atlas use?", "entry": "Atlas/atlas-faq.json#Which Gemini model does Atlas use?", "expect": "gemini-3.5-flash-lite", "kind": "first"},
+      {"q": "How do I estimate what it costs?", "entry": "Atlas/atlas-faq.json#How do I estimate what Gemini costs me?", "expect": "ATLAS_INPUT_USD_PER_MILLION", "kind": "pronoun", "topic": ["gemini"]}
+    ]},
+    {"turns": [
+      {"q": "Which file types can I add to My files?", "entry": "Atlas/atlas-faq.json#Which file types can I add to My files?", "expect": "PDF, DOCX, TXT", "kind": "first"},
+      {"q": "How large can they be?", "entry": "Atlas/atlas-faq.json#How large can an uploaded file be?", "expect": "at most 5 MiB", "kind": "pronoun", "topic": ["file"]},
+      {"q": "How many PDF pages are read?", "entry": "Atlas/atlas-faq.json#How many PDF pages can Atlas read?", "expect": "150 pages", "kind": "standalone", "topic": ["pdf pages"]}
+    ]},
+    {"turns": [
+      {"q": "How do I remove an uploaded file?", "entry": "Atlas/atlas-faq.json#How do I remove an uploaded file?", "expect": "press the trash button next to the upload", "kind": "first"},
+      {"q": "Can I organize the data folder into subfolders?", "entry": "Atlas/atlas-faq.json#Can I organize the data folder into subfolders?", "expect": "data/Projects/notes.md", "kind": "standalone", "topic": ["subfolders"]}
+    ]},
+    {"turns": [
+      {"q": "How do I start a new conversation?", "entry": "Atlas/atlas-faq.json#How do I start a new conversation?", "expect": "Press New chat", "kind": "first"},
+      {"q": "How do I delete one?", "entry": "Atlas/atlas-faq.json#How do I delete a conversation?", "expect": "permanently deletes the chat", "kind": "pronoun", "topic": ["conversation"]}
+    ]},
+    {"turns": [
+      {"q": "How do I rate an answer?", "entry": "Atlas/atlas-faq.json#How do I rate an answer?", "expect": "choose Yes, No or Unsure", "kind": "first"},
+      {"q": "What does Approve for training do?", "entry": "Atlas/atlas-faq.json#What does Approve for training do?", "expect": "marks a saved question", "kind": "standalone", "topic": ["approve for training"]}
+    ]},
+    {"turns": [
+      {"q": "How do I forecast a series of numbers?", "entry": "Atlas/atlas-faq.json#How do I forecast a series of numbers?", "expect": "/forecast 10,12,14,16,18,20", "kind": "first"},
+      {"q": "And a what-if simulation?", "entry": "Atlas/atlas-faq.json#How do I run a what-if simulation?", "expect": "/simulate stock=100", "kind": "ellipsis", "topic": ["what-if simulation"]}
+    ]},
+    {"turns": [
+      {"q": "How do I practise math with Atlas?", "entry": "Atlas/atlas-faq.json#How do I practise math with Atlas?", "expect": "/tutor math", "kind": "first"},
+      {"q": "How do I get a hint?", "entry": "Atlas/atlas-faq.json#How do I answer or get a hint in tutor mode?", "expect": "/tutor hint", "kind": "ellipsis", "topic": ["math"]}
+    ]},
+    {"turns": [
+      {"q": "How do I ask one question from the terminal?", "entry": "Atlas/atlas-faq.json#How do I ask one question from the terminal?", "expect": "--stage offline --question", "kind": "first"},
+      {"q": "How do I chat there?", "entry": "Atlas/atlas-faq.json#How do I chat in the terminal?", "expect": "--stage chat", "kind": "pronoun", "topic": ["terminal"]}
+    ]},
+    {"turns": [
+      {"q": "Can Atlas work offline?", "entry": "Atlas/atlas-faq.json#Can Atlas work offline?", "expect": "basic arithmetic work offline", "kind": "first"},
+      {"q": "Which languages can I ask questions in?", "entry": "Atlas/atlas-faq.json#Which languages can I ask questions in?", "expect": "English or Vietnamese", "kind": "standalone", "topic": ["languages"]}
+    ]},
+    {"turns": [
+      {"q": "local-hybrid xếp hạng như thế nào?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid ranking", "kind": "first"},
+      {"q": "Nó có cần cài thêm gì không?", "entry": "Atlas/search-modes.json#local-hybrid", "expect": "local-hybrid extra install", "kind": "pronoun", "topic": ["local-hybrid"]}
+    ]},
+    {"turns": [
+      {"q": "Embedding là gì?", "entry": "Atlas/retrieval-glossary.json#Embedding", "expect": "Embedding: a list of numbers", "kind": "first"},
+      {"q": "Còn cosine similarity thì sao?", "entry": "Atlas/retrieval-glossary.json#Cosine similarity", "expect": "Cosine similarity:", "kind": "ellipsis", "topic": ["cosine similarity"]}
+    ]},
+    {"turns": [
+      {"q": "How many questions can I ask per minute?", "entry": "Atlas/atlas-faq.json#How many questions can I ask per minute?", "expect": "at most 10 questions per minute", "kind": "first"},
+      {"q": "And how long can each one be?", "entry": "Atlas/atlas-faq.json#How long can a question be?", "expect": "2,000 characters", "kind": "pronoun", "topic": ["question"]}
+    ]},
+    {"turns": [
+      {"q": "Can other computers on my network open Atlas?", "entry": "Atlas/atlas-faq.json#Can other computers on my network open Atlas?", "expect": "listens on localhost", "kind": "first"},
+      {"q": "How do I stop the Atlas server?", "entry": "Atlas/atlas-faq.json#How do I stop the Atlas server?", "expect": "Press Ctrl+C", "kind": "standalone", "topic": ["stop"]}
+    ]},
+    {"turns": [
+      {"q": "How do I install Atlas on a new computer?", "entry": "Atlas/atlas-faq.json#How do I install Atlas on a new computer?", "expect": "py -3.14 -m venv", "kind": "first"},
+      {"q": "How do I run the tests after that?", "entry": "Atlas/atlas-faq.json#How do I run the tests?", "expect": "unittest discover", "kind": "standalone", "topic": ["tests"]}
+    ]}
+  ]
+}

@@ -6,9 +6,27 @@ from math import log2
 
 from langchain_core.documents import Document
 
+from rag_agent.retrieval import cross_encoder
 from rag_agent.retrieval.advanced_search import bilingual_terms
 from rag_agent.retrieval.critique import concepts, relevance, sentences
 from rag_agent.retrieval.evidence import Passage, safe_text
+
+
+# Retrieved passages the cross-encoder rescores, at about 80 ms each on a CPU. A wide pool
+# recovers misses of keyword search; dense search already ranks the answer in its top 4, and
+# on the training questions a wider pool only let in distractors. ATLAS_CROSS_CANDIDATES overrides.
+CROSS_CANDIDATES = 16
+DENSE_CROSS_CANDIDATES = 4
+DENSE_SEARCH = {"bge-m3", "my-model"}
+
+
+def cross_candidates(k: int, mode: str | None = None) -> int:
+    """How many retrieved passages to rescore, for the search mode that retrieved them."""
+    configured = os.getenv("ATLAS_CROSS_CANDIDATES", "").strip()
+    if configured.isdigit() and int(configured) > 0:
+        return max(k, int(configured))
+    dense = (mode or os.getenv("EMBEDDING_MODEL", "")).strip() in DENSE_SEARCH
+    return max(k, DENSE_CROSS_CANDIDATES if dense else CROSS_CANDIDATES)
 
 
 def enabled() -> bool:
@@ -44,7 +62,7 @@ def _support(
     return best
 
 
-def rerank(query: str, docs: list[Document], k: int) -> list[Document]:
+def rerank(query: str, docs: list[Document], k: int, mode: str | None = None) -> list[Document]:
     """Keep the original documents and provenance. Scores are ordering hints only."""
     if not query.strip():
         raise ValueError("Query must not be blank.")
@@ -52,19 +70,34 @@ def rerank(query: str, docs: list[Document], k: int) -> list[Document]:
     if not enabled():
         return docs[:k]
 
-    requested, pairs = concepts(query), _pairs(query)
     seen: set[tuple[str, str]] = set()
-    scored: list[tuple[float, Document]] = []
+    kept: list[tuple[int, Document]] = []
     for rank, doc in enumerate(docs[:limit], start=1):
-        source = str(doc.metadata.get("source", ""))
+        source = doc.metadata.get("source")
+        if not isinstance(source, str) or not source.strip():
+            continue
         text = doc.page_content.strip()
         key = (source, " ".join(text.split()))
         if not text or key in seen or not safe_text(source) or not safe_text(text):
             continue
         seen.add(key)
-        # A rank prior works with keyword scores, graph scores and neural logits
-        # without assuming they share a scale. Preserve order when evidence ties.
+        kept.append((rank, doc))
+    if cross_encoder.enabled() and kept:
+        try:
+            # The cross-encoder reads question and passage together; ties keep retrieval order.
+            # Only the first retrieved passages are rescored: each pair costs about 80 ms on a CPU.
+            pool = [doc for _, doc in kept[:cross_candidates(k, mode)]]
+            relevance_scores = cross_encoder.score(query, [doc.page_content.strip() for doc in pool])
+            order = sorted(range(len(pool)), key=lambda i: -float(relevance_scores[i]))
+            return [pool[i] for i in order[:k]]
+        except ValueError:
+            pass  # A missing or damaged model falls back to the lexical reranker below.
+    # Defer sentence extraction until the lexical path is actually needed.
+    requested, pairs = concepts(query), _pairs(query)
+    scored: list[tuple[float, Document]] = []
+    for rank, doc in kept:
         prior = 0.35 / log2(rank + 1)
-        scored.append((prior + _support(query, requested, pairs, Passage(source, text)), doc))
+        passage = Passage(doc.metadata["source"], doc.page_content.strip())
+        scored.append((prior + _support(query, requested, pairs, passage), doc))
     scored.sort(key=lambda pair: -pair[0])
     return [doc for _, doc in scored[:k]]

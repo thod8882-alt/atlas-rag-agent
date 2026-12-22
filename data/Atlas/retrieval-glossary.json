@@ -1,0 +1,62 @@
+{
+  "type": "glossary",
+  "title": "Retrieval and search glossary",
+  "description": "Terms used when Atlas searches documents and checks citations",
+  "items": [
+    {
+      "term": "Retrieval-augmented generation",
+      "aliases": ["RAG"],
+      "definition": "a method in which a system first retrieves relevant passages from a collection and then uses them as evidence when it writes an answer"
+    },
+    {
+      "term": "Chunk",
+      "aliases": ["passage"],
+      "definition": "a short section of a document that is indexed and ranked on its own; Atlas splits documents into chunks of up to 1,000 characters with 200 characters of overlap"
+    },
+    {
+      "term": "Chunk overlap",
+      "definition": "the text repeated at the end of one chunk and the start of the next, so a sentence near a boundary still appears whole in at least one chunk"
+    },
+    {
+      "term": "TF-IDF",
+      "aliases": ["term frequency-inverse document frequency"],
+      "definition": "a keyword weighting that scores a word higher when it is frequent in one passage but rare across the whole collection"
+    },
+    {
+      "term": "BM25",
+      "aliases": ["Okapi BM25"],
+      "definition": "a keyword ranking function that extends TF-IDF by limiting the effect of repeated words and adjusting for passage length"
+    },
+    {
+      "term": "Embedding",
+      "aliases": ["vector embedding", "dense vector"],
+      "definition": "a list of numbers produced by a model so that texts with similar meaning receive nearby vectors"
+    },
+    {
+      "term": "Cosine similarity",
+      "definition": "a measure of how closely two vectors point in the same direction, ranging from -1 to 1, and used to compare embeddings"
+    },
+    {
+      "term": "Hybrid search",
+      "definition": "a search that combines keyword scores with embedding similarity, so exact terms and paraphrases can both match"
+    },
+    {
+      "term": "Reranking",
+      "aliases": ["passage reranking"],
+      "definition": "a second ranking step that reorders the first set of candidate passages with a more careful score before an answer is chosen"
+    },
+    {
+      "term": "Citation verification",
+      "definition": "the check that a quoted sentence appears exactly in the cited source before Atlas shows it in an answer"
+    },
+    {
+      "term": "Query expansion",
+      "definition": "adding related words to a search query, such as translations or synonyms, so that relevant passages using different wording can still be found"
+    },
+    {
+      "term": "Knowledge source",
+      "aliases": ["source"],
+      "definition": "a file Atlas can search, such as a Markdown note, PDF, Word document, web page, FAQ, glossary or record collection"
+    }
+  ]
+}

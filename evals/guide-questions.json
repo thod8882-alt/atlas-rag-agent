@@ -1,0 +1,634 @@
+{
+  "items": [
+    {
+      "id": "blind-01",
+      "categories": [
+        "en"
+      ],
+      "question": "I closed my browser but serve.py is still running. How do I shut down Atlas?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I stop the Atlas server?",
+              "contains": "Press Ctrl+C in the terminal window where serve.py is running"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-02",
+      "categories": [
+        "vi"
+      ],
+      "question": "Mình nhớ tên thư mục nhưng quên tên tệp. Tìm thế nào trong My files?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I find a file in a large library?",
+              "contains": "Type part of a file or folder name in the filter box at the top of the My files panel"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-03",
+      "categories": [
+        "vi"
+      ],
+      "question": "Làm sao xuất riêng một cuộc trò chuyện trong Atlas ra tệp văn bản?",
+      "answerable": false
+    },
+    {
+      "id": "blind-04",
+      "categories": [
+        "en"
+      ],
+      "question": "Which OCR app does Atlas recommend for a scanned PDF?",
+      "answerable": false
+    },
+    {
+      "id": "blind-05",
+      "categories": [
+        "vi"
+      ],
+      "question": "Trong RAG, hệ thống dùng những đoạn văn vừa tìm được để làm gì?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/retrieval-glossary.json",
+              "entry": "Retrieval-augmented generation",
+              "contains": "uses them as evidence when it writes an answer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-06",
+      "categories": [
+        "en"
+      ],
+      "question": "What does Okapi BM25 change about the way TF-IDF ranks search results?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/retrieval-glossary.json",
+              "entry": "BM25",
+              "contains": "limiting the effect of repeated words and adjusting for passage length"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-07",
+      "categories": [
+        "vi"
+      ],
+      "question": "Mỗi câu hỏi trong tệp FAQ được dài tối đa bao nhiêu ký tự?",
+      "answerable": false
+    },
+    {
+      "id": "blind-08",
+      "categories": [
+        "en"
+      ],
+      "question": "If two JSON records share the same key value, which one does Atlas keep?",
+      "answerable": false
+    },
+    {
+      "id": "blind-09",
+      "categories": [
+        "en"
+      ],
+      "question": "Two files in my library have the same name. Where in the answer can I see the relative path?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I check where a quote came from?",
+              "contains": "Open the citation under the answer to preview the matching passage in context along with the exact relative path"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-10",
+      "categories": [
+        "vi"
+      ],
+      "question": "Đã thêm GEMINI_API_KEY vào .env rồi, mình cần làm gì nữa để dùng Chat?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "Does Chat mode need an API key?",
+              "contains": "GEMINI_API_KEY in the .env file and a server restart"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-11",
+      "categories": [
+        "en"
+      ],
+      "question": "How much RAM should I set aside for local-hybrid on a laptop?",
+      "answerable": false
+    },
+    {
+      "id": "blind-12",
+      "categories": [
+        "vi"
+      ],
+      "question": "Khi hai đoạn có điểm tìm kiếm bằng nhau thì Atlas xếp đoạn nào lên trước?",
+      "answerable": false
+    },
+    {
+      "id": "blind-13",
+      "categories": [
+        "en"
+      ],
+      "question": "In local-hybrid, what's the split between keyword matching and vector similarity?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/search-modes.json",
+              "entry": "local-hybrid",
+              "contains": "55 percent keyword score and 45 percent embedding similarity"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-14",
+      "categories": [
+        "vi"
+      ],
+      "question": "Với local-tfidf, từ khóa trong tiêu đề Markdown có được ưu tiên hơn không?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/search-modes.json",
+              "entry": "local-tfidf",
+              "contains": "extra weight for Markdown headings"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-15",
+      "categories": [
+        "vi"
+      ],
+      "question": "Trong tệp JSON dạng bảng thuật ngữ, mỗi mục có bắt buộc phải có bí danh không?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/knowledge-sources.html",
+              "entry": "Glossary files",
+              "contains": "a term, a definition and optional aliases"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-16",
+      "categories": [
+        "en"
+      ],
+      "question": "If I leave key out of a JSON records file, which field identifies each record?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/knowledge-sources.html",
+              "entry": "Record files",
+              "contains": "The default key is \"name\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-17",
+      "categories": [
+        "vi"
+      ],
+      "question": "Làm sao chọn nhiều tệp để tải lên Library cùng một lúc?",
+      "answerable": false
+    },
+    {
+      "id": "blind-18",
+      "categories": [
+        "en"
+      ],
+      "question": "How many failed sign-in attempts does Atlas allow before locking me out?",
+      "answerable": false
+    },
+    {
+      "id": "blind-19",
+      "categories": [
+        "en"
+      ],
+      "question": "If I edit feedback I already approved for training, does the old approval still count?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "What does Approve for training do?",
+              "contains": "editing the feedback afterwards needs a fresh approval"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-20",
+      "categories": [
+        "vi"
+      ],
+      "question": "Ask this PC cho phép tìm trên loại ổ đĩa nào? Nếu hỏi khi đang quét ổ đĩa thì Atlas tra cứu bằng gì?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "Which drives can Ask this PC search?",
+              "contains": "fixed local drives listed in ATLAS_PC_DRIVES"
+            }
+          ]
+        },
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How often does Ask this PC rescan my drives?",
+              "contains": "questions use the available index while scanning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-21",
+      "categories": [
+        "vi"
+      ],
+      "question": "Mình lưu được tối đa bao nhiêu ghi chú trong Memory?",
+      "answerable": false
+    },
+    {
+      "id": "blind-22",
+      "categories": [
+        "en"
+      ],
+      "question": "Where can I change the amount of overlap between chunks in Atlas?",
+      "answerable": false
+    },
+    {
+      "id": "blind-23",
+      "categories": [
+        "vi"
+      ],
+      "question": "Thêm từ đồng nghĩa vào truy vấn tìm kiếm có ích gì?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/retrieval-glossary.json",
+              "entry": "Query expansion",
+              "contains": "relevant passages using different wording can still be found"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-24",
+      "categories": [
+        "en"
+      ],
+      "question": "When Atlas splits a document into chunks, why does some text appear twice?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/retrieval-glossary.json",
+              "entry": "Chunk overlap",
+              "contains": "a sentence near a boundary still appears whole in at least one chunk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-25",
+      "categories": [
+        "en"
+      ],
+      "question": "I'm importing a saved web page. Does Atlas keep both the HTML table rows and the footer?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/knowledge-sources.html",
+              "entry": "Web pages",
+              "contains": "keeps headings, paragraphs, lists and table rows, and ignores scripts, styles, navigation and footers"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-26",
+      "categories": [
+        "vi"
+      ],
+      "question": "Một tệp JSON chứa được tối đa bao nhiêu mục trong Atlas?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/knowledge-sources.html",
+              "entry": "Limits",
+              "contains": "Entries per JSON file | 2,000"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-27",
+      "categories": [
+        "en"
+      ],
+      "question": "Does /forecast skip blank cells in the CSV column or treat them as zero?",
+      "answerable": false
+    },
+    {
+      "id": "blind-28",
+      "categories": [
+        "vi"
+      ],
+      "question": "Nếu mất mạng khi đang tải dữ liệu từ Wikidata, Atlas sẽ thử lại mấy lần trước khi báo lỗi?",
+      "answerable": false
+    },
+    {
+      "id": "blind-29",
+      "categories": [
+        "en"
+      ],
+      "question": "In Chat, how many previous exchanges can Gemini see, and how much of each earlier message gets sent?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "What does Chat mode send to Gemini?",
+              "contains": "up to three recent exchanges"
+            }
+          ]
+        },
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "What does Chat mode send to Gemini?",
+              "contains": "each prior message capped at 4,000 characters"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-30",
+      "categories": [
+        "vi"
+      ],
+      "question": "Muốn tạm ngưng tự cập nhật Wikidata thì đặt refresh_minutes bằng mấy?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How often does Atlas refresh Wikidata?",
+              "contains": "0 turns background downloads off"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-31",
+      "categories": [
+        "en"
+      ],
+      "question": "After I click New chat, what keyboard shortcut takes me back to the last conversation?",
+      "answerable": false
+    },
+    {
+      "id": "blind-32",
+      "categories": [
+        "vi"
+      ],
+      "question": "Có cách nào giới hạn dung lượng ổ đĩa mà chỉ mục Ask this PC được phép dùng không?",
+      "answerable": false
+    },
+    {
+      "id": "blind-33",
+      "categories": [
+        "en"
+      ],
+      "question": "Minimum cosine similarity for a passage to make the cut in local-semantic?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/search-modes.json",
+              "entry": "local-semantic",
+              "contains": "cosine similarity of at least 0.30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-34",
+      "categories": [
+        "vi"
+      ],
+      "question": "local-trained học trọng số dựa trên những yếu tố nào?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/search-modes.json",
+              "entry": "local-trained",
+              "contains": "learned weights over TF-IDF, BM25 and embedding features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-35",
+      "categories": [
+        "vi"
+      ],
+      "question": "Mình có một tệp CSV. Hai lệnh nào dùng để phân tích tệp này trên máy?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-help.md",
+              "entry": "Using Atlas",
+              "contains": "CSV files are available for local analysis with /forecast and /simulate"
+            },
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "What are CSV files used for?",
+              "contains": "CSV files are used for local analysis with the /forecast and /simulate commands"
+            },
+            {
+              "source": "Atlas/knowledge-sources.html",
+              "entry": "Tables",
+              "contains": "CSV files are tables for the /forecast and /simulate commands"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-36",
+      "categories": [
+        "en"
+      ],
+      "question": "I'd like to add a document by dragging it into Atlas. Where do I drop it?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-help.md",
+              "entry": "Using Atlas",
+              "contains": "open Library and choose a file or drop it into the upload area"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-37",
+      "categories": [
+        "vi"
+      ],
+      "question": "Với BGE-M3, mỗi lần Atlas xử lý cùng lúc bao nhiêu đoạn văn?",
+      "answerable": false
+    },
+    {
+      "id": "blind-38",
+      "categories": [
+        "en"
+      ],
+      "question": "How far back does the Performance panel keep request statistics?",
+      "answerable": false
+    },
+    {
+      "id": "blind-39",
+      "categories": [
+        "en"
+      ],
+      "question": "How do I ask the tutor for linear algebra exercises, and which command shows my progress?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I practise math with Atlas?",
+              "contains": "/tutor linear algebra"
+            }
+          ]
+        },
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I answer or get a hint in tutor mode?",
+              "contains": "/tutor status to see progress"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blind-40",
+      "categories": [
+        "vi"
+      ],
+      "question": "Tôi tự nhập dãy số cho /forecast. Tối thiểu phải có bao nhiêu số và dự báo được tối đa mấy bước?",
+      "answerable": true,
+      "parts": [
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I forecast a series of numbers?",
+              "contains": "6 to 10,000 values"
+            }
+          ]
+        },
+        {
+          "any_of": [
+            {
+              "source": "Atlas/atlas-faq.json",
+              "entry": "How do I forecast a series of numbers?",
+              "contains": "steps from 1 to 24"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

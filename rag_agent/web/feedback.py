@@ -57,9 +57,18 @@ def _db(store: Library) -> Generator[sqlite3.Connection, None, None]:
             yield conn
 
 
+def _local_choices(store: Library) -> list[str]:
+    """Only current, searchable source labels can be used for training."""
+    return [
+        doc["name"] for doc in store.list_documents()
+        if doc["kind"] != "Unreadable" and not doc["name"].casefold().endswith(".csv")
+    ]
+
+
 def _choices(store: Library) -> dict[str, list[str]]:
     return {
-        "local": [doc["name"] for doc in store.list_documents() if not doc["name"].casefold().endswith(".csv")],
+        "general": [],
+        "local": _local_choices(store),
         "web": [f"{DOCS_BASE.rstrip('/')}/{path.lstrip('/')}" for path in DOC_PATHS],
     }
 
@@ -71,6 +80,11 @@ def _digest(store: Library, name: str) -> str | None:
         return None
 
 
+def _current_digests(store: Library, names: set[str], choices: list[str]) -> dict[str, str | None]:
+    # Preview supports legacy aliases. Only hash exact labels, once per source per request.
+    return {name: _digest(store, name) for name in names.intersection(choices)}
+
+
 def approved_examples(store: Library) -> list[Example]:
     """Never train here. Only return approved local corrections for unchanged documents."""
     with _db(store) as db:
@@ -80,15 +94,15 @@ def approved_examples(store: Library) -> list[Example]:
             WHERE f.approved=1 AND c.source='local' AND f.correction IS NOT NULL
             ORDER BY t.id
         """).fetchall()
+    if not rows:
+        return []
+    digests = _current_digests(store, {row["correction"] for row in rows}, _local_choices(store))
     # Deduplicate repeat questions. Omit conflicting labels until a reviewer resolves them.
     examples: dict[str, Example] = {}
     conflicts: set[str] = set()
-    digests: dict[str, str | None] = {}
     for row in rows:
         name = row["correction"]
-        if name not in digests:
-            digests[name] = _digest(store, name)
-        if not digests[name] or digests[name] != row["digest"]:
+        if not row["digest"] or digests.get(name) != row["digest"]:
             continue
         key = " ".join(re.findall(r"\w+", row["question"].casefold()))
         if key and key not in examples:
@@ -156,6 +170,8 @@ def _review(store: Library, chat_id: str | None, turn: int | None, offset: int) 
         else:
             answer = None
 
+    labels = {row["correction"] for row in rows if row["source"] == "local" and row["correction"]}
+    digests = _current_digests(store, labels, choices["local"])
     items: list[dict[str, Any]] = []
     indexes = None
     # Compare current local rankings for recent unanswered review requests only.
@@ -169,7 +185,7 @@ def _review(store: Library, chat_id: str | None, turn: int | None, offset: int) 
         if answer:
             item["answer"] = answer["answer"]
         if row["correction"] and row["source"] == "local" and (
-            row["correction"] not in choices["local"] or digest != _digest(store, row["correction"])
+            not digest or digest != digests.get(row["correction"])
         ):
             priority, reason = 0, "Source changed"
         elif item["approved"]:
@@ -179,6 +195,8 @@ def _review(store: Library, chat_id: str | None, turn: int | None, offset: int) 
         elif row["rating"]:
             priority = 4 if row["rating"] == "up" else 1
             reason = {"down": "Disputed", "unsure": "Unsure", "up": "Helpful"}[row["rating"]]
+        elif row["source"] == "general":
+            priority, reason = 3, "Unreviewed"
         elif not item["sources"]:
             priority, reason = 1, "No citation"
         else:
@@ -246,7 +264,11 @@ def register_feedback(app: FastAPI, store: Library) -> None:
                 raise HTTPException(404, "Feedback changed or was deleted. Review it again.")
             if row["source"] != "local" or not row["correction"]:
                 raise HTTPException(400, "Only local source corrections can be approved.")
-            if not row["digest"] or _digest(store, row["correction"]) != row["digest"]:
+            if (
+                not row["digest"]
+                or row["correction"] not in _local_choices(store)
+                or _digest(store, row["correction"]) != row["digest"]
+            ):
                 raise HTTPException(409, "The document changed. Review and save the correction again.")
             db.execute("UPDATE turn_feedback SET approved=1 WHERE id=?", (key,))
             return {"ok": True}

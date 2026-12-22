@@ -4,14 +4,13 @@ import importlib.util
 import os
 import sys
 
-from rag_agent.config import DATA_DIR, LOCAL_EMBEDDING_MODEL, ROOT, TOP_K
+from rag_agent.config import BGE_MODEL, DATA_DIR, LOCAL_EMBEDDING_MODEL, MY_MODEL, ROOT, TOP_K, bge_ready, my_model_ready
 
-DEFAULT_QUESTION = "How do I craft a bed in Minecraft?"
+DEFAULT_QUESTION = "Which file formats does Atlas support?"
 
 
 def doctor() -> int:
     print("Python:", sys.version.split()[0])
-    print("Game guides:", len(list(DATA_DIR.glob("*.md"))))
     modules = ["dotenv", "langchain_core", "langchain_text_splitters", "requests",
                "numpy", "pypdf", "fastapi", "uvicorn", "python_multipart"]
     missing = [name for name in modules if importlib.util.find_spec(name) is None]
@@ -20,15 +19,42 @@ def doctor() -> int:
         return 1
     from dotenv import load_dotenv
     from rag_agent.assistant import gemini
+    from rag_agent.retrieval import cross_encoder
+    from rag_agent.retrieval.library import Library
 
     load_dotenv(ROOT / ".env")
+    print("Local documents:", len(Library.read_folder(DATA_DIR)))
     print("Packages: OK")
     try:
-        print("Gemini:", gemini.model_name() if gemini.configured() else "offline")
+        print("Answer model:", gemini.model_name())
+        print("General chat:", "Gemini" if gemini.general_configured() else "offline")
+        documents = gemini.document_model()
+        print("Document answers:", documents)
+        if documents == "local-missing":
+            print("Install requirements-local-llm.txt and export Qwen with finetune_llm.py, or set ANSWER_LLM=off.")
+            return 1
     except ValueError as exc:
         print(exc)
         return 1
-    print("Search:", os.getenv("EMBEDDING_MODEL", LOCAL_EMBEDDING_MODEL))
+    model = os.getenv("EMBEDDING_MODEL", LOCAL_EMBEDDING_MODEL)
+    print("Search:", model)
+    if model == BGE_MODEL and not bge_ready():
+        print("Install requirements-bge.txt and run download_model.py --model bge-m3.")
+        return 1
+    if model == MY_MODEL and not my_model_ready():
+        print("Run finetune.py to create your model. It needs BGE-M3 installed first.")
+        return 1
+    if cross_encoder.enabled():
+        try:
+            print("Cross-encoder:", cross_encoder.model_dir().name, "cutoff", round(cross_encoder.threshold(), 5))
+        except ValueError as exc:
+            print(exc)
+            return 1
+    elif cross_encoder.requested() and os.getenv("ATLAS_CROSS_ENCODER_DIR", "").strip():
+        print("Check ATLAS_CROSS_ENCODER_DIR, the exported files and requirements-bge.txt.")
+        return 1
+    else:
+        print("Cross-encoder: off")
     return 0
 
 
@@ -36,12 +62,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=["check", "load", "split", "index", "search", "agent", "chat", "offline", "research"],
                         default="check")
-    parser.add_argument("--source", choices=["local", "web"], default="local")
+    parser.add_argument("--source", choices=["general", "local", "web"])
     parser.add_argument("--question", default=None)
     parser.add_argument("--no-rerank", action="store_true", help="Use the original retrieval order for this run.")
     parser.add_argument("--embedding", choices=[
         "local-tfidf", "local-semantic", "local-hybrid", "local-bm25", "local-trained",
-        "local-advanced", "local-neural",
+        "local-advanced", "local-neural", BGE_MODEL, MY_MODEL,
     ])
     args = parser.parse_args()
     if args.stage == "check":
@@ -49,8 +75,6 @@ def main() -> int:
     if args.stage in ("search", "agent", "offline", "research") and args.question is not None and not args.question.strip():
         parser.error("--question must not be blank.")
 
-    question = args.question or (DEFAULT_QUESTION if args.source == "local"
-                                 else "What is a behavior pack?")
     try:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
@@ -59,6 +83,13 @@ def main() -> int:
         if args.no_rerank:
             os.environ["ATLAS_RERANK"] = "false"
         from rag_agent.assistant import gemini
+        if args.source is None:
+            args.source = "general" if args.stage in {"chat", "agent"} and gemini.general_configured() else "local"
+        if args.source == "general" and args.stage not in {"chat", "agent"}:
+            parser.error("General chat is available with --stage chat or --stage agent.")
+        question = args.question or ("How do Deep Agents use subagents?" if args.source == "web"
+                                     else "What can you help with?" if args.source == "general"
+                                     else DEFAULT_QUESTION)
         from rag_agent.retrieval.indexing import (
             build_vector_store,
             load_local_docs,
@@ -81,14 +112,30 @@ def main() -> int:
                 return 0
             if args.stage == "research":
                 parser.error("Use a research topic or /help.")
+        if args.stage == "agent" and args.source == "general":
+            from rag_agent.assistant.chat import general_reply
+            from rag_agent.retrieval.evidence import contains_secret
+            if len(question) > 2000 or contains_secret(question):
+                parser.error("Use at most 2,000 characters and remove credentials.")
+            print(general_reply(question, [])["answer"])
+            return 0
         if args.stage == "chat":
             from rag_agent.assistant.chat import answer_question
             from rag_agent.retrieval.library import Library
 
             library = Library()
             chat_id = None
-            mode = "Questions and relevant passages go to Gemini." if gemini.configured() else "Local answers."
-            print(f"{mode} Ask about video games. Chats are saved in Atlas. Type /exit to quit.")
+            if args.source == "general":
+                mode = ("General chat sends your question and up to three recent turns to Gemini."
+                        if gemini.general_configured() else "General chat needs Gemini. Calculations work offline.")
+            else:
+                mode = {
+                    "gemini": "Questions and relevant passages go to Gemini.",
+                    "qwen": "Qwen selects quotes locally.",
+                    "local-missing": "Qwen is unavailable. Atlas selects quotes locally.",
+                    "extractive": "Atlas selects quotes locally.",
+                }[gemini.document_model()]
+            print(f"{mode} Chats are saved in Atlas. Type /exit to quit.")
             while True:
                 try:
                     prompt = input("You> ").strip()
@@ -111,9 +158,7 @@ def main() -> int:
         except (OSError, ValueError) as exc:
             print(f"Document loading failed: {exc}", file=sys.stderr)
             return 1
-        from rag_agent.retrieval.games import game_guides
-        docs = game_guides(docs)
-        print("Game guides:", len(docs))
+        print("Documents:", len(docs))
         if args.stage == "load":
             print("Sources:", [d.metadata.get("source") for d in docs])
             return 0
@@ -141,9 +186,9 @@ def main() -> int:
             return 0
         from rag_agent.assistant.coordinator import respond
         offline = args.stage == "offline" or not gemini.configured()
-        reply = respond(store, question, offline=offline, game_chat=True)
+        reply = respond(store, question, offline=offline)
         if reply["mode"] == "fallback":
-            print("Gemini unavailable. Using local evidence.", file=sys.stderr)
+            print("Quote selection failed. Using local evidence.", file=sys.stderr)
         print(reply["answer"])
         return 0
     except ImportError as exc:

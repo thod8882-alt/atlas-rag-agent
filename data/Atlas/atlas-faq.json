@@ -1,0 +1,299 @@
+{
+  "type": "faq",
+  "title": "Atlas frequently asked questions",
+  "description": "Short answers about running Atlas, its chat modes, commands, search models, limits and privacy",
+  "items": [
+    {
+      "question": "How do I start the Atlas server?",
+      "answer": "Run .venv\\Scripts\\python.exe serve.py from the project folder, then open http://127.0.0.1:8765/ in a browser."
+    },
+    {
+      "question": "How do I stop the Atlas server?",
+      "answer": "Press Ctrl+C in the terminal window where serve.py is running."
+    },
+    {
+      "question": "How do I install Atlas on a new computer?",
+      "answer": "Create a virtual environment with py -3.14 -m venv .venv, then install the packages with .venv\\Scripts\\python.exe -m pip install -r requirements.txt."
+    },
+    {
+      "question": "Which chat modes does Atlas have?",
+      "answer": "Atlas has three chat modes: Chat talks with Gemini, My files searches your documents with citations, and LangChain searches selected public LangChain guides."
+    },
+    {
+      "question": "What is the Chat mode for?",
+      "answer": "Chat uses Gemini for conversation, explanations, writing and troubleshooting, needs no files, and its answers do not carry document citations."
+    },
+    {
+      "question": "What is the My files mode for?",
+      "answer": "My files searches the documents in your library and quotes the matching passages with citations to the file they came from."
+    },
+    {
+      "question": "What is the LangChain mode for?",
+      "answer": "LangChain downloads the public LangChain guides listed in rag_agent/config.py and answers from their contents with citations."
+    },
+    {
+      "question": "What happens when I switch chat modes?",
+      "answer": "Switching chat modes starts a new conversation and keeps the previous chat in the sidebar."
+    },
+    {
+      "question": "Does Chat mode need an API key?",
+      "answer": "Chat needs GEMINI_API_KEY in the .env file and a server restart; without a key Atlas opens My files instead."
+    },
+    {
+      "question": "Which Gemini model does Atlas use?",
+      "answer": "Atlas uses the model named in GEMINI_MODEL in .env, which defaults to gemini-3.5-flash-lite; restart Atlas after changing it."
+    },
+    {
+      "question": "Can Atlas work offline?",
+      "answer": "Document search and basic arithmetic work offline, and Atlas falls back to local quote selection when Gemini is unavailable."
+    },
+    {
+      "question": "Which languages can I ask questions in?",
+      "answer": "You can ask questions in English or Vietnamese, and quotes stay in the original language of the source."
+    },
+    {
+      "question": "How many questions can I ask per minute?",
+      "answer": "The web server accepts at most 10 questions per minute and asks you to wait a minute after that."
+    },
+    {
+      "question": "How many questions can one message contain?",
+      "answer": "One message can contain between one and four questions, and Atlas answers each part separately."
+    },
+    {
+      "question": "How long can a question be?",
+      "answer": "The question box accepts up to 2,000 characters, and Shift+Enter adds a new line without sending."
+    },
+    {
+      "question": "How many excerpts does a document answer show?",
+      "answer": "Atlas shows up to four verified excerpts per question in My files and LangChain, each naming its source, and identical quotes appear once with every supporting filename."
+    },
+    {
+      "question": "How do I check where a quote came from?",
+      "answer": "Open the citation under the answer to preview the matching passage in context along with the exact relative path of the file."
+    },
+    {
+      "question": "Which file types can I add to My files?",
+      "answer": "You can add PDF, DOCX, TXT, Markdown, HTML, JSON and CSV files from the My files panel or with the paperclip button."
+    },
+    {
+      "question": "What can a JSON file contain?",
+      "answer": "A JSON file can hold an FAQ, a glossary or a list of records, and each entry becomes its own section that Atlas can quote and cite."
+    },
+    {
+      "question": "How large can an uploaded file be?",
+      "answer": "Each upload must be at most 5 MiB and contain at most 200,000 characters of text, and all uploads together are limited to 1 MiB of extracted text."
+    },
+    {
+      "question": "How many PDF pages can Atlas read?",
+      "answer": "Atlas reads at most 150 pages from each PDF."
+    },
+    {
+      "question": "Can Atlas read scanned PDFs?",
+      "answer": "Atlas cannot read scanned images, so scanned PDFs need OCR before upload."
+    },
+    {
+      "question": "How do I remove an uploaded file?",
+      "answer": "Open My files and press the trash button next to the upload; files from the data folder are removed by moving them out of that folder."
+    },
+    {
+      "question": "How do I find a file in a large library?",
+      "answer": "Type part of a file or folder name in the filter box at the top of the My files panel."
+    },
+    {
+      "question": "How do I add knowledge without uploading?",
+      "answer": "Place supported files in the data folder and they appear in the library as built-in sources."
+    },
+    {
+      "question": "Can I organize the data folder into subfolders?",
+      "answer": "Yes, files such as data/Projects/notes.md are read from subfolders, and additions, edits and removals are picked up on the next library search."
+    },
+    {
+      "question": "Which files in the data folder are skipped?",
+      "answer": "Hidden paths, symbolic links and junctions in the data folder are skipped, so keep private files outside it."
+    },
+    {
+      "question": "What are CSV files used for?",
+      "answer": "CSV files are used for local analysis with the /forecast and /simulate commands and are not searched as documents."
+    },
+    {
+      "question": "How do I start a new conversation?",
+      "answer": "Press New chat at the top of the sidebar; earlier conversations stay listed under Conversations."
+    },
+    {
+      "question": "How do I delete a conversation?",
+      "answer": "Press the trash button next to the chat in the sidebar and confirm, which permanently deletes the chat and its feedback."
+    },
+    {
+      "question": "Where are chats and uploads stored?",
+      "answer": "Chats and uploads are stored unencrypted in the output folder, so keep output, data and .env private."
+    },
+    {
+      "question": "How do I require a password?",
+      "answer": "Set ATLAS_PASSWORD in .env and Atlas requires sign-in with the user name atlas."
+    },
+    {
+      "question": "Can other computers on my network open Atlas?",
+      "answer": "No, the server listens on localhost, so only the computer running Atlas can open it."
+    },
+    {
+      "question": "What does Chat mode send to Gemini?",
+      "answer": "Chat sends your question and up to three recent exchanges from that conversation, with each prior message capped at 4,000 characters, and never sends slash commands, library files or saved notes."
+    },
+    {
+      "question": "What does Gemini receive when I ask about my files?",
+      "answer": "In My files and LangChain, Gemini may receive the current question and the matching passages, while conversation history and saved notes are only used locally for retrieval."
+    },
+    {
+      "question": "Can Atlas open a website I paste into a question?",
+      "answer": "No, Atlas never fetches a web address typed in a question; LangChain mode only downloads the pages configured in Atlas."
+    },
+    {
+      "question": "What is the Memory panel for?",
+      "answer": "Memory stores notes of up to 400 characters that Atlas uses to search the same source in future chats; notes stay on this device and are found under More."
+    },
+    {
+      "question": "How do I rate an answer?",
+      "answer": "Press Feedback under the answer, choose Yes, No or Unsure, and optionally pick the source that should have supported it."
+    },
+    {
+      "question": "What does Approve for training do?",
+      "answer": "Approve for training marks a saved question and its source label as usable for offline training, and editing the feedback afterwards needs a fresh approval."
+    },
+    {
+      "question": "What is Review answers for?",
+      "answer": "Review answers lists answers worth checking, with source corrections, disputed answers and uncertain results shown first."
+    },
+    {
+      "question": "What does the Performance panel show?",
+      "answer": "Performance shows the number of requests and failures, average and 95th percentile response times, Gemini calls and tokens, an optional cost estimate and the search benchmark."
+    },
+    {
+      "question": "How do I estimate what Gemini costs me?",
+      "answer": "Set ATLAS_INPUT_USD_PER_MILLION and ATLAS_OUTPUT_USD_PER_MILLION in .env and the Performance panel shows a local usage estimate."
+    },
+    {
+      "question": "Which commands can I type in My files?",
+      "answer": "Type /help in My files or LangChain to list /research, /debate, /conflicts, /confidence, /forecast, /simulate and /tutor."
+    },
+    {
+      "question": "How do I forecast a series of numbers?",
+      "answer": "Type /forecast followed by 6 to 10,000 values in time order, such as /forecast 10,12,14,16,18,20 steps=3, or name a CSV column with /forecast sales.csv column=units, using steps from 1 to 24."
+    },
+    {
+      "question": "How do I run a what-if simulation?",
+      "answer": "Type /simulate stock=100 inflow=20 outflow=15 target=outflow change=+5 steps=4, using change=+5 for an additive shift or change=-5% for a relative one."
+    },
+    {
+      "question": "How do I practise math with Atlas?",
+      "answer": "Type /tutor math or /tutor linear algebra in My files, or /tutor toán in Vietnamese, and Atlas asks practice questions and saves your progress across chats."
+    },
+    {
+      "question": "How do I answer or get a hint in tutor mode?",
+      "answer": "Type /tutor hint for a hint, /tutor answer 12 to answer, /tutor status to see progress and /tutor reset to clear the active topic's record."
+    },
+    {
+      "question": "What does the /research command do?",
+      "answer": "/research checks the selected collection with several independent local reviewers and reports the supported answer, and it needs requirements-ml.txt and download_model.py installed first."
+    },
+    {
+      "question": "How do I change the search method?",
+      "answer": "Open My files, expand Search settings and pick a method from the Search method list."
+    },
+    {
+      "question": "What does ATLAS_RERANK do?",
+      "answer": "ATLAS_RERANK turns passage reranking on by default; set it to false, off, no or 0 in .env to turn reranking off."
+    },
+    {
+      "question": "How do I turn on BGE-M3 search?",
+      "answer": "Install requirements-bge.txt, run download_model.py --model bge-m3, set EMBEDDING_MODEL=bge-m3 in .env and restart Atlas."
+    },
+    {
+      "question": "How big is the BGE-M3 download?",
+      "answer": "The BGE-M3 tokenizer and INT8 model total about 586 MB, and the installer checks both against pinned SHA-256 hashes."
+    },
+    {
+      "question": "Does BGE-M3 need a graphics card?",
+      "answer": "No, BGE-M3 runs on the CPU with a limit of 512 tokens per passage or question."
+    },
+    {
+      "question": "How do I go back to keyword search?",
+      "answer": "Set EMBEDDING_MODEL=local-tfidf in .env and restart Atlas."
+    },
+    {
+      "question": "How do I train my own search model?",
+      "answer": "Install BGE-M3 first, then run .venv\\Scripts\\python.exe finetune.py, or add --dry-run to preview the training questions without training."
+    },
+    {
+      "question": "What does finetune.py learn from?",
+      "answer": "finetune.py builds training questions from the FAQ, glossary and records JSON files in your library and sends nothing to Gemini."
+    },
+    {
+      "question": "When does finetune.py install the new model?",
+      "answer": "finetune.py installs the model only if it matches or beats BGE-M3 on held-out questions and loses no more than 0.02 MRR on the benchmark."
+    },
+    {
+      "question": "Where are the training scores saved?",
+      "answer": "finetune.py saves its scores in output/my-model-report.json."
+    },
+    {
+      "question": "How do I search with my own model?",
+      "answer": "After finetune.py installs it, set EMBEDDING_MODEL=my-model in .env and restart Atlas."
+    },
+    {
+      "question": "How do I search the documents on my whole PC?",
+      "answer": "Set ATLAS_PC_DRIVES=C:,D: in .env, restart Atlas, then double-click Open Atlas PC.cmd to open Ask this PC in a private tab."
+    },
+    {
+      "question": "Which drives can Ask this PC search?",
+      "answer": "Ask this PC only accepts fixed local drives listed in ATLAS_PC_DRIVES."
+    },
+    {
+      "question": "Which files does Ask this PC skip?",
+      "answer": "Ask this PC skips hidden and system files, links, offline placeholders, other Windows profiles, application caches, dependency folders and likely credential files."
+    },
+    {
+      "question": "How often does Ask this PC rescan my drives?",
+      "answer": "Atlas scans at startup and checks for changes five minutes after each scan, and questions use the available index while scanning."
+    },
+    {
+      "question": "How do I turn off PC search?",
+      "answer": "Leave ATLAS_PC_DRIVES empty and restart Atlas, then stop Atlas and delete pc-search.sqlite3 and its -wal and -shm files from %LOCALAPPDATA%\\AtlasRAG to remove the index."
+    },
+    {
+      "question": "Does Ask this PC run spreadsheet macros?",
+      "answer": "No, Ask this PC reads stored spreadsheet values and never runs macros or evaluates formulas."
+    },
+    {
+      "question": "Where does the Knowledge folder come from?",
+      "answer": "Atlas downloads short English and Vietnamese descriptions of the Wikidata items selected in knowledge.json into data/Knowledge."
+    },
+    {
+      "question": "How do I add a Wikidata topic?",
+      "answer": "Edit the topics mapping in knowledge.json with a Folder/Topic key and a list of Wikidata IDs such as [\"Q2\", \"Q405\"]."
+    },
+    {
+      "question": "How often does Atlas refresh Wikidata?",
+      "answer": "Atlas refreshes the configured Wikidata entries every refresh_minutes while the server runs, and 0 turns background downloads off."
+    },
+    {
+      "question": "How do I download Wikidata knowledge right now?",
+      "answer": "Run .venv\\Scripts\\python.exe -m rag_agent.retrieval.knowledge to fetch the configured items immediately."
+    },
+    {
+      "question": "What does Atlas send to Wikidata?",
+      "answer": "Atlas sends only public Wikidata item IDs and request options."
+    },
+    {
+      "question": "How do I ask one question from the terminal?",
+      "answer": "Run .venv\\Scripts\\python.exe main.py --stage offline --question followed by your question in quotes."
+    },
+    {
+      "question": "How do I chat in the terminal?",
+      "answer": "Run .venv\\Scripts\\python.exe main.py --stage chat, and add --source local to search your library."
+    },
+    {
+      "question": "How do I run the tests?",
+      "answer": "Run .venv\\Scripts\\python.exe -m unittest discover -s tests -q; the tests use mocked Gemini responses."
+    }
+  ]
+}

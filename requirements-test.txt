@@ -1,0 +1,4 @@
+# Offline regression suite. The Vertex tests construct SDK types with a mocked client.
+-r requirements.txt
+httpx2==2.18.1
+google-genai==3.11.1

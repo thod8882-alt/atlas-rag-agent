@@ -9,7 +9,6 @@ from itertools import combinations
 
 from rag_agent.retrieval.advanced_search import bilingual_terms
 from rag_agent.retrieval.evidence import Passage, answers_field, plain, safe_text, verify_quote
-from rag_agent.retrieval.games import matches_subject
 
 _NOISE = frozenset("""
     describe discuss research debate compare information about topic according sources document
@@ -69,8 +68,6 @@ def sentences(passage: Passage) -> list[Passage]:
 
 
 def relevance(topic: str, quote: Passage) -> float:
-    if quote.game_guide and not matches_subject(topic, quote.text):
-        return 0.0
     if not answers_field(topic, quote.text):
         return 0.0
     requested, found = concepts(topic), concepts(quote.text)

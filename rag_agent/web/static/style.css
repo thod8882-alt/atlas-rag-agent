@@ -60,6 +60,13 @@ aside h2 {margin:15px 10px 11px; padding-top:21px; border-top:1px solid var(--li
 @media (hover:hover) {
   #chats .row:not(:hover,:focus-within) .remove {opacity:0}
 }
+.more {flex:none; border-top:1px solid var(--line); padding:6px 0}
+.more summary {cursor:pointer; list-style:none; padding:9px 10px; font-size:13px; font-weight:600; color:var(--muted); border-radius:9px}
+.more summary::-webkit-details-marker {display:none}
+.more summary:after {content:"▾"; float:right}
+.more[open] summary:after {content:"▴"}
+.more summary:hover {background:#e7ebe4; color:var(--ink)}
+.more button {width:100%; justify-content:flex-start; font-size:14px; height:38px}
 .storage {display:flex; flex:none; align-items:center; gap:9px; padding:18px 7px; border-top:1px solid var(--line); font-size:12px; color:var(--muted)}
 .storage svg {width:16px}
 @media (min-width:781px) {
@@ -88,16 +95,13 @@ h1 {font:normal clamp(35px,3.6vw,50px)/1.2 Georgia,"Times New Roman",serif; lett
 #composer:focus-within {border-color:#549580; box-shadow:0 0 0 3px #3d967316,0 8px 32px #1d38270c}
 textarea {width:100%; resize:none; outline:none!important; display:block; padding:0 5px; font-size:17px; line-height:1.5; max-height:min(24dvh,195px); min-height:51px; scrollbar-width:thin}
 textarea::placeholder {color:#7c8883; opacity:1}
-.tools,.select {display:flex; align-items:center}
-.tools {margin-top:16px; gap:7px}
-.select {position:relative; color:var(--hover); background:#eff5ef; border-radius:10px; flex:none}
-.select:hover {background:var(--mist)}
-.select svg {position:absolute; width:17px; height:17px; left:10px}
-.select svg:last-child {left:auto; right:8px; width:14px}
-#rankField[hidden] {display:none}
-#rankField {background:#f3f4f1; color:#43574f}
-#rankField:hover {background:#e9ede7}
-select {appearance:none; padding:9px 26px 9px 33px; border-radius:inherit; font-weight:600; font-size:13px; line-height:1.35}
+.tools {display:flex; align-items:center; margin-top:16px; gap:7px}
+/* Three one-click modes instead of a dropdown */
+#modes {display:flex; gap:2px; padding:3px; background:#f0f3ef; border-radius:12px; flex:none}
+#modes button {padding:6px 11px; gap:6px; font-size:13px; font-weight:600; color:var(--muted); border-radius:9px}
+#modes button svg {width:16px; height:16px}
+#modes button.active {background:white; color:var(--hover); box-shadow:0 1px 3px #1d382722}
+#modes button.active:hover {background:white}
 #hint {margin-left:auto; color:var(--muted); font-size:12px; margin-right:8px}
 #hint.limit {color:var(--red); white-space:nowrap}
 #send {width:40px; height:40px; border-radius:50%; color:white}
@@ -147,6 +151,7 @@ code {background:#eaf0ea; border-radius:5px; padding:2px 5px}
 .pending {display:flex; align-items:center; color:var(--muted); gap:8px; font-size:14px}
 .pending:before {content:""; height:12px; width:12px; border:2px solid #bad4c8; border-top-color:var(--jade); border-radius:50%; animation:spin .85s linear infinite}
 @keyframes spin {to {transform:rotate(360deg)}}
+.pending .elapsed {font-variant-numeric:tabular-nums; opacity:.75}
 
 /* Document management */
 dialog {border:1px solid var(--line); border-radius:20px; width:min(560px,94vw); background:var(--paper); max-height:88dvh; padding:25px; color:inherit; box-shadow:0 26px 86px #0b211832}
@@ -162,10 +167,31 @@ dialog>p {color:var(--muted); margin:12px 0; font-size:14px; overflow-wrap:anywh
 #libraryFeedback.error {color:var(--red)}
 #docHeading {margin:24px 0 8px}
 #documents .row {border-top:1px solid var(--line)}
+#filterDocuments {box-sizing:border-box; width:100%; margin:14px 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; color:inherit}
+#documents details {border-top:1px solid var(--line)}
+#documents summary {cursor:pointer; font-size:14px; font-weight:600; color:var(--jade); padding:12px 2px; overflow-wrap:anywhere}
+#documents .row {margin-left:16px}
 #documents .row>button:first-child {padding:12px 4px; font-weight:600}
 #documents .row>button:first-child svg {color:var(--jade)}
 #documents small {display:block; font-weight:400; color:var(--muted); margin-top:2px}
 #useLibrary {width:100%; margin-top:12px}
+#pc {width:min(720px,94vw)}
+#pc[open] {display:flex; flex-direction:column}
+#pcStatus {color:var(--jade); font-weight:600}
+#pcInfo {margin-top:0}
+#pcAnswers {overflow:auto; min-height:0; overflow-wrap:anywhere}
+#pcAnswers article {padding:12px 0; border-top:1px solid var(--line)}
+#pcAnswers p {white-space:pre-wrap; margin:10px 0}
+#pcAnswers .cite {justify-content:flex-start; text-align:left; margin:3px 0}
+#pcForm {border-radius:15px; border:1px solid #cdd7ce; background:white; padding:14px; margin-top:12px}
+#pcForm:focus-within {border-color:var(--jade)}
+#pcForm small {color:var(--muted)}
+#rankField {border-top:1px solid var(--line); margin-top:8px; font-size:14px}
+#rankField summary {cursor:pointer; padding:12px 2px; font-weight:600; color:var(--muted)}
+#rankField label {font-weight:600}
+#rankHelp {font-size:13px; color:var(--muted); margin-bottom:6px}
+.meta .mode {padding:2px 4px; border-radius:5px}
+.meta .mode[title] {cursor:help; text-decoration:underline dotted; text-underline-offset:3px}
 #viewer {width:min(800px,94vw)}
 #fileText {margin-top:20px; border-top:1px solid var(--line); padding:18px 4px; max-height:60dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere}
 #confirm {width:min(400px,94vw)}
@@ -273,21 +299,13 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
 @media (min-width:400px) {
   #hint.limit {display:block}
 }
-@media (max-width:900px) {
-  .has-ranking #hint:not(.limit) {display:none}
-  .has-ranking #send {margin-left:auto}
-}
 @media (max-width:520px) {
-  .has-ranking .tools {gap:5px}
-  .has-ranking .select svg:first-of-type {display:none}
-  .has-ranking .select svg:last-child {right:5px}
-  .has-ranking select {padding:11px 20px 11px 8px; font-size:12px}
-  .has-ranking #hint.limit {display:none}
+  #modes button {padding:6px 8px}
+  #modes button svg {display:none}
 }
-@media (max-width:389px) {
-  .has-ranking .tools {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
-  .has-ranking select {width:100%}
-  .has-ranking #send {grid-column:2}
+@media (max-width:360px) {
+  #modes button span {font-size:12px}
+  #attach {display:none}
 }
 @media (prefers-reduced-motion:reduce) {
   *,*:before {animation:none!important; transition:none!important}
