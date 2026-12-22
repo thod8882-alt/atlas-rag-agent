@@ -1,0 +1,13 @@
+# Optional CPU training and conversion. Install into output/venvs/llm.
+# The tested CPU build is available from the PyTorch wheel index.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+transformers==5.27.1
+peft==0.22.0
+accelerate==1.16.0
+safetensors==0.8.0
+tokenizers==0.23.3
+onnx==1.24.0
+onnx-ir==1.2.0
+onnxruntime==1.32.0
+onnxruntime-genai==0.20.0

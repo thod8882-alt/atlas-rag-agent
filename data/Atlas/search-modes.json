@@ -1,0 +1,50 @@
+{
+  "type": "records",
+  "title": "Atlas search modes",
+  "description": "Each record describes one EMBEDDING_MODEL value that Atlas accepts for document search",
+  "key": "mode",
+  "items": [
+    {
+      "mode": "local-tfidf",
+      "ranking": "sparse TF-IDF keyword scores with extra weight for Markdown headings",
+      "extra_install": "none",
+      "works_offline": true,
+      "default": true
+    },
+    {
+      "mode": "local-bm25",
+      "ranking": "BM25 keyword scores",
+      "extra_install": "none",
+      "works_offline": true,
+      "default": false
+    },
+    {
+      "mode": "local-hybrid",
+      "ranking": "55 percent keyword score and 45 percent embedding similarity from the potion-base-8M encoder",
+      "extra_install": "requirements-ml.txt and download_model.py",
+      "works_offline": true,
+      "default": false
+    },
+    {
+      "mode": "local-semantic",
+      "ranking": "embedding similarity only, keeping passages with a cosine similarity of at least 0.30",
+      "extra_install": "requirements-ml.txt and download_model.py",
+      "works_offline": true,
+      "default": false
+    },
+    {
+      "mode": "local-trained",
+      "ranking": "learned weights over TF-IDF, BM25 and embedding features",
+      "extra_install": "requirements-ml.txt, download_model.py and train.py",
+      "works_offline": true,
+      "default": false
+    },
+    {
+      "mode": "bge-m3",
+      "ranking": "multilingual BGE-M3 embeddings with 1,024 dimensions and a limit of 512 tokens per passage",
+      "extra_install": "requirements-bge.txt and download_model.py --model bge-m3",
+      "works_offline": true,
+      "default": false
+    }
+  ]
+}

@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 
 from rag_agent.config import TRAINING_DIR
 from rag_agent.retrieval.library import Library
-from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
+from rag_agent.retrieval.search import TRAINING_MODES, LocalIndex
 from rag_agent.ranking.ranker import load_weights, save_json
 from rag_agent.ranking.training import load_dataset, retrieval_metrics
 from rag_agent.web import server
@@ -77,7 +77,7 @@ class TrainingTest(unittest.TestCase):
     def test_held_out_labels_do_not_change_fit(self) -> None:
         result = self.fit()
         self.assertEqual(json.loads(self.report.read_text(encoding="utf-8")), result)
-        self.assertEqual(set(result["results"]), set(LOCAL_MODELS))
+        self.assertEqual(set(result["results"]), set(TRAINING_MODES))
         scores = result["results"]["local-trained"]
         self.assertEqual((scores["answerable"], scores["first_hits"]), (1, 1))
         self.assertEqual((scores["empty_for_no_answer"], scores["no_answer"]), (1, 1))

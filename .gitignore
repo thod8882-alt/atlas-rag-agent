@@ -20,6 +20,15 @@ output/
 
 # Keep local uploads and custom training sets out of new commits.
 data/
+!/data/
+/data/*
+!/data/Atlas/
+/data/Atlas/*
+!/data/Atlas/atlas-help.md
+!/data/Atlas/atlas-faq.json
+!/data/Atlas/retrieval-glossary.json
+!/data/Atlas/search-modes.json
+!/data/Atlas/knowledge-sources.html
 training/
 game_guides/*
 !game_guides/minecraft.md

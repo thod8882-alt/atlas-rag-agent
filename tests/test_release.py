@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from rag_agent.config import DATA_DIR
+from rag_agent.config import FIXTURES_DIR
 from rag_agent.retrieval.library import Library
 from rag_agent.ranking.benchmark_data import load_benchmark
 from rag_agent.ranking.experiments import augment
@@ -34,7 +34,7 @@ class ReleaseTests(TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.library = Library(self.root / "test.sqlite3", DATA_DIR)
+        self.library = Library(self.root / "test.sqlite3", FIXTURES_DIR)
 
     def test_version_validation_and_rollback(self) -> None:
         current = read_checkpoint(BUNDLED)
@@ -91,7 +91,7 @@ class ReleaseTests(TestCase):
     def test_verified_chat(self) -> None:
         if not readiness()[0]:
             self.skipTest("Real encoder integration requires download_model.py")
-        quote = "To craft a bed in Minecraft, put three wool blocks of the same color in one row and three wooden planks in the row below."
+        quote = "The archive room is open on training days from 09:00 to 16:00."
 
         def provider(text: str, *, system: str) -> str:
             request = json.loads(text)
@@ -107,12 +107,12 @@ class ReleaseTests(TestCase):
             self.assertTrue(info["neural_ready"])
             client.headers["X-CSRF-Token"] = info["csrf"]
             for mode in ("advanced", "neural"):
-                ask = {"source": "local", "question": "Làm sao để chế tạo giường trong Minecraft và ai là CEO?",
+                ask = {"source": "local", "question": "Phòng lưu trữ mở cửa lúc nào và ai là CEO?",
                        "ranking": mode}
                 r = client.post("/api/ask", json=ask)
                 self.assertEqual(r.status_code, 200)
                 self.assertIn(quote, r.json()["answer"])
                 self.assertIn("không đủ", r.json()["answer"])
-                self.assertEqual(r.json()["sources"], ["minecraft.md"])
+                self.assertEqual(r.json()["sources"], ["atlas_lab.md"])
                 self.assertEqual(r.json()["search"], "local-" + mode)
             self.assertEqual(client.get("/api/metrics").json()["requests"], 2)

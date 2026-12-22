@@ -80,7 +80,9 @@ def csv_series(text: str, column: str | None = None) -> list[float]:
 
 def _series(data: str, column: str | None, library: Library | None) -> list[float]:
     if data.casefold().endswith(".csv"):
-        if library is None or any(c in data for c in "/\\:") or data.startswith("."):
+        if library is None or any(c in data for c in "\\:") or any(
+            not part or part.startswith(".") for part in data.split("/")
+        ):
             raise ValueError("Choose a plain CSV filename from your local library.")
         try:
             body = library.document_text(data)

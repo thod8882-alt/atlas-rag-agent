@@ -1,0 +1,62 @@
+[
+  {
+    "question": "Can I pack five separate questions into a single submission if I stay below the per-minute cap?",
+    "source": "atlas-faq.json",
+    "anchor": "between one and four questions"
+  },
+  {
+    "question": "If two files contain the same wording, how many times is that sentence displayed and which filenames get credit?",
+    "source": "atlas-faq.json",
+    "anchor": "identical quotes appear once with every supporting filename"
+  },
+  {
+    "question": "When I search My files, can Gemini see my earlier conversation or only the current query and relevant extracts?",
+    "source": "atlas-faq.json",
+    "anchor": "conversation history and saved notes are only used locally for retrieval"
+  },
+  {
+    "question": "Which scoring rule prevents a long passage from winning simply by repeating the same keyword?",
+    "source": "retrieval-glossary.json",
+    "anchor": "limiting the effect of repeated words and adjusting for passage length"
+  },
+  {
+    "question": "What exact search setting selects Okapi scoring alone without combining it with dense vectors?",
+    "source": "search-modes.json",
+    "anchor": "local-bm25 ranking: BM25 keyword scores"
+  },
+  {
+    "question": "If I omit the identifier setting in a JSON records collection, which property identifies each row?",
+    "source": "knowledge-sources.html",
+    "anchor": "The default key is \"name\"."
+  },
+  {
+    "question": "Tôi muốn dự báo doanh số từ một cột trong tệp CSV. Cú pháp lệnh là gì và có thể dự báo tối đa bao nhiêu kỳ?",
+    "source": "atlas-faq.json",
+    "anchor": "/forecast sales.csv column=units, using steps from 1 to 24"
+  },
+  {
+    "question": "Làm sao xem trước các câu hỏi huấn luyện mà chưa chạy quá trình tinh chỉnh mô hình?",
+    "source": "atlas-faq.json",
+    "anchor": "add --dry-run to preview the training questions without training"
+  },
+  {
+    "question": "Tinh chỉnh xong rồi, tôi phải đặt biến môi trường nào để Atlas dùng mô hình của tôi khi tìm kiếm?",
+    "source": "atlas-faq.json",
+    "anchor": "set EMBEDDING_MODEL=my-model in .env and restart Atlas"
+  },
+  {
+    "question": "Chế độ local-hybrid chia trọng số giữa từ khóa và độ tương đồng ngữ nghĩa theo tỷ lệ nào?",
+    "source": "search-modes.json",
+    "anchor": "55 percent keyword score and 45 percent embedding similarity"
+  },
+  {
+    "question": "Tại sao cuối một đoạn tài liệu lại lặp lại ở đầu đoạn tiếp theo?",
+    "source": "retrieval-glossary.json",
+    "anchor": "so a sentence near a boundary still appears whole in at least one chunk"
+  },
+  {
+    "question": "Khi nhập một trang HTML đã lưu, Atlas bỏ qua những thành phần nào của trang?",
+    "source": "knowledge-sources.html",
+    "anchor": "ignores scripts, styles, navigation and footers"
+  }
+]

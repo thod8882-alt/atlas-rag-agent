@@ -1,0 +1,62 @@
+[
+  {
+    "id": "en-arithmetic",
+    "question": "A warehouse receives 17 boxes of 24 tiles. It discards 18 cracked tiles and sets aside 10% of the remaining tiles. How many complete packs of 8 can it sell from the rest? Reply with only the integer.",
+    "answer": "43"
+  },
+  {
+    "id": "vi-arithmetic",
+    "question": "Một cửa hàng giảm 15% giá niêm yết của một chiếc đèn rồi trừ thêm 12000 đồng. Khách trả 192000 đồng. Giá niêm yết là bao nhiêu đồng? Chỉ trả lời bằng chữ số, không dùng dấu phân cách.",
+    "answer": "240000"
+  },
+  {
+    "id": "en-order",
+    "question": "Four tasks A, B, C and D run once each in a row. B runs immediately before D. A runs before C but is not first. Give the order as four uppercase letters with no spaces and nothing else.",
+    "answer": "BDAC"
+  },
+  {
+    "id": "vi-logic",
+    "question": "Một viên bi nằm trong đúng một hộp A, B hoặc C. Ba nhãn lần lượt ghi “Bi ở hộp B”, “Bi không ở hộp A”, “Bi không ở hộp B”. Chỉ một nhãn đúng. Bi ở hộp nào? Chỉ trả lời bằng một chữ cái in hoa.",
+    "answer": "A"
+  },
+  {
+    "id": "en-filter",
+    "question": "From 14, 27, 24, 21, 33, 18, 27, 15 keep the odd multiples of 3. Remove duplicates, sort ascending, then drop the second item. Reply only with the remaining numbers separated by commas without spaces.",
+    "answer": "15,27,33"
+  },
+  {
+    "id": "vi-filter",
+    "question": "Với chuỗi K7M2Q9P4, đánh số vị trí từ 1. Lấy các ký tự ở vị trí lẻ, đảo ngược thứ tự của chúng rồi thay M bằng X. Chỉ trả lời bằng chuỗi kết quả.",
+    "answer": "PQXK"
+  },
+  {
+    "id": "en-code",
+    "question": "What integer does this Python 3 program print? Reply only with the integer.\na = [2, 4, 6]\nb = a[:]\na[1] = 9\nb.append(a.pop())\nprint(sum(b) - sum(a))",
+    "answer": "7"
+  },
+  {
+    "id": "vi-code",
+    "question": "Đoạn Python 3 sau in ra số nào? Chỉ trả lời bằng số nguyên.\ns = 1\nfor i in range(2, 8, 2):\n    s = (s * i + 3) % 11\nprint(s)",
+    "answer": "9"
+  },
+  {
+    "id": "en-insufficient",
+    "question": "A jar holds 20 marbles, each red or blue. At least 8 are red and at least 9 are blue. Exactly how many are red? Reply only with the integer if uniquely determined, or X otherwise.",
+    "answer": "X"
+  },
+  {
+    "id": "vi-insufficient",
+    "question": "Xe A khởi hành lúc 8 giờ, xe B khởi hành lúc 9 giờ cùng ngày từ cùng một điểm đến cùng một đích. Cả hai đều đến đích trước 12 giờ. Xe nào đến trước? Chỉ trả lời A hoặc B nếu xác định được, hoặc X nếu thiếu dữ kiện.",
+    "answer": "X"
+  },
+  {
+    "id": "en-intersection",
+    "question": "Every one of 38 badges has a star, a stripe, or both. There are 23 badges with a star and 24 with a stripe. How many have exactly one of those features? Reply only with the integer if uniquely determined, or X otherwise.",
+    "answer": "29"
+  },
+  {
+    "id": "vi-cycle",
+    "question": "Hai đèn cùng nháy lúc 8 giờ đúng. Sau đó đèn A nháy mỗi 12 phút và đèn B nháy mỗi 18 phút. Từ sau 8 giờ đến hết 10 giờ đúng, hai đèn cùng nháy bao nhiêu lần? Chỉ trả lời bằng số nguyên.",
+    "answer": "3"
+  }
+]

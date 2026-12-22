@@ -2,17 +2,20 @@
 
 const byId = id => document.getElementById(id);
 const question = byId('question');
-const source = byId('source');
+let pcTicket = location.hash.match(/^#pc=([\w-]{43})$/)?.[1];
+if (pcTicket) history.replaceState(null, '', location.pathname);
+let pcSession = '';
+// The chat mode is one of three tabs: general chat, your files or the LangChain guides.
+const modeButtons = [...document.querySelectorAll('#modes [data-mode]')];
+const source = { value: 'general' };
 const ranking = byId('ranking');
-const rankNames = { trained: 'Trained search', standard: 'Standard search', advanced: 'Advanced search', neural: 'Neural search' };
-const rankingChoices = { local: 'standard', web: 'standard' };
-// Preserve only search preferences across reloads, without saving chat data in the browser.
-for (const scope of Object.keys(rankingChoices)) {
-  try {
-    const saved = sessionStorage.getItem('atlas.ranking.' + scope);
-    if (Object.hasOwn(rankNames, saved)) rankingChoices[scope] = saved;
-  } catch { /* Storage can be disabled. Keep the in-memory choice. */ }
-}
+const rankNames = { standard: 'Standard search', trained: 'Trained search', advanced: 'Advanced search', neural: 'Neural search' };
+// One search preference for every document mode, kept only for this browser session.
+let searchChoice = 'standard';
+try {
+  const saved = sessionStorage.getItem('atlas.ranking');
+  if (Object.hasOwn(rankNames, saved)) searchChoice = saved;
+} catch { /* Storage can be disabled. Keep the in-memory choice. */ }
 const thread = byId('thread');
 const library = byId('library');
 const viewer = byId('viewer');
@@ -23,6 +26,10 @@ let currentId = null;
 let busy = false;
 let uploading = false;
 let toastTimer;
+// Set while a question is running, so Stop (or Esc) can cancel it.
+let controller = null;
+let retryTimer;
+let retryDelay = 2000;
 
 function node(tag, className, text) {
   const el = document.createElement(tag);
@@ -64,8 +71,12 @@ function toast(message) {
   toastTimer = setTimeout(() => { byId('toast').hidden = true; }, 3800);
 }
 
-async function api(path, method = 'GET', data) {
+const OFFLINE = 'Cannot connect to Atlas. Check that the local server is running.';
+
+async function api(path, method = 'GET', data, signal) {
   const headers = { Accept: 'application/json' };
+  if (path === 'pc/unlock' && pcTicket) headers['X-Atlas-Ticket'] = pcTicket;
+  else if (path.startsWith('pc/') && pcSession) headers['X-Atlas-PC'] = pcSession;
   if (method !== 'GET') headers['X-CSRF-Token'] = state.csrf;
   if (data && !(data instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
@@ -73,9 +84,10 @@ async function api(path, method = 'GET', data) {
   }
   let response;
   try {
-    response = await fetch('/api/' + path, { method, headers, body: data, cache: 'no-store' });
-  } catch {
-    throw new Error('Cannot connect to Atlas. Check that the local server is running.');
+    response = await fetch('/api/' + path, { method, headers, body: data, cache: 'no-store', signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    throw new Error(OFFLINE);
   }
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
@@ -85,23 +97,75 @@ async function api(path, method = 'GET', data) {
   return result;
 }
 
+// Ask with live progress: the server streams one JSON line per stage, then the answer.
+// Falls back to the plain request when streaming is unavailable.
+async function askStreaming(request, onStage, signal) {
+  const headers = { Accept: 'application/x-ndjson', 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrf };
+  let response;
+  try {
+    response = await fetch('/api/ask/stream', { method: 'POST', headers, body: JSON.stringify(request),
+      cache: 'no-store', signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    throw new Error(OFFLINE);
+  }
+  if (response.status === 404 || response.status === 405 || !response.body || !globalThis.TextDecoderStream) {
+    return api('ask', 'POST', request, signal);
+  }
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail;
+    throw new Error(typeof detail === 'string' ? detail : 'Request failed (' + response.status + '). Please try again.');
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let end;
+    while ((end = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, end).trim();
+      buffer = buffer.slice(end + 1);
+      if (!line) continue;
+      const event = JSON.parse(line);
+      if (event.stage === 'done') return event.result;
+      if (event.stage === 'error') throw new Error(event.detail || 'The request failed. Please try again.');
+      onStage(event.stage);
+    }
+  }
+  throw new Error('The connection closed before Atlas finished. Please try again.');
+}
+
 const isCSV = name => /\.csv$/i.test(name);
-const searchable = doc => doc.searchable !== false && !isCSV(doc.name);
+const searchable = doc => doc.kind !== 'Unreadable' && !isCSV(doc.name);
 const needsDocument = () => source.value === 'local' && !state.documents.some(searchable);
 
 function syncControls() {
   const prompt = question.value.trim();
-  byId('send').disabled = busy || uploading || !state.csrf || !prompt ||
+  const send = byId('send');
+  // While a question runs, the send button becomes Stop.
+  const stoppable = busy && !!controller;
+  send.disabled = stoppable ? false : busy || uploading || !state.csrf || !prompt ||
     (needsDocument() && !prompt.startsWith('/'));
+  const look = stoppable ? 'stop' : 'send';
+  if (send.dataset.icon !== look) {
+    send.dataset.icon = look;
+    send.replaceChildren(icon(look));
+    const label = stoppable ? 'Stop answering (Esc)' : 'Send question (Enter)';
+    send.title = label;
+    send.setAttribute('aria-label', stoppable ? 'Stop answering' : 'Send question');
+  }
   question.readOnly = busy;
   ranking.disabled = busy || byId('rankField').hidden;
-  for (const id of ['source', 'attach', 'openLibrary', 'newChat', 'openReview', 'openMemory', 'openMetrics']) {
+  for (const id of ['attach', 'openLibrary', 'newChat', 'openReview', 'openMemory', 'openMetrics']) {
     byId(id).disabled = busy || !state.csrf;
   }
+  for (const tab of modeButtons) tab.disabled = busy || !state.csrf;
+  byId('openPC').disabled = busy || !state.csrf;
   const hint = byId('hint');
   const remaining = question.maxLength - question.value.length;
   hint.classList.toggle('limit', !busy && remaining <= 100);
-  hint.textContent = busy ? 'Please wait…' : uploading ? 'Adding a document…' :
+  hint.textContent = stoppable ? 'Esc to stop' : busy ? 'Please wait…' : uploading ? 'Adding a document…' :
     remaining <= 100 ? remaining + ' left' : 'Shift + Enter for a new line';
   for (const el of byId('chats').querySelectorAll('button')) el.disabled = busy;
   for (const el of document.querySelectorAll('.remove')) el.disabled = busy || uploading;
@@ -117,62 +181,114 @@ function resizeInput() {
 function connectionStatus() {
   document.body.classList.add('ready');
   const status = byId('status');
-  status.textContent = state.ready ? 'Gemini' : 'Local answers';
-  status.parentElement.title = state.ready ? 'Configured model · ' + state.model : 'Atlas selects quotes locally';
+  const general = source.value === 'general';
+  const remote = general ? state.ready : state.document_model === 'gemini';
+  const qwen = !general && state.document_model === 'qwen';
+  status.textContent = remote ? 'Gemini' : qwen ? 'Local Qwen' : 'Local answers';
+  status.parentElement.title = remote ? 'Configured model · ' + state.model :
+    general ? 'Calculations and commands work offline' :
+    qwen ? 'Qwen3-0.6B selects quotes on this PC' : 'Atlas selects quotes locally';
+  if (state.warm?.state === 'warming') {
+    status.textContent = 'Warming up…';
+    status.parentElement.title = 'Loading the search models, so the first answer is quick';
+  }
+}
+
+// Follow the startup model load without asking for the whole state again.
+let warmTimer;
+function watchWarmup() {
+  clearTimeout(warmTimer);
+  if (state.warm?.state !== 'warming') return;
+  warmTimer = setTimeout(async () => {
+    try {
+      const health = await (await fetch('/health', { cache: 'no-store' })).json();
+      if (health.warm && health.warm !== 'warming') {
+        state.warm = { state: health.warm };
+        connectionStatus();
+      }
+    } catch { /* Connection problems surface on the next request. */ }
+    watchWarmup();
+  }, 1500);
 }
 
 function renderRanking() {
+  rankNames.standard = {'bge-m3': 'BGE-M3 search', 'my-model': 'My model search'}[state.default_search] ||
+    'Standard search';
   const modes = Object.keys(rankNames).filter(mode =>
     mode === 'standard' || state[mode + '_ready'] === true);
-  const enabled = modes.length > 1;
+  // Only show the setting when there is a real choice to make.
+  const enabled = modes.length > 1 || ['bge-m3', 'my-model'].includes(state.default_search);
   byId('rankField').hidden = !enabled;
-  byId('composer').classList.toggle('has-ranking', enabled);
   ranking.replaceChildren(...modes.map(mode => new Option(rankNames[mode], mode)));
-  const selected = rankingChoices[source.value];
-  ranking.value = modes.includes(selected) ? selected : 'standard';
+  ranking.value = modes.includes(searchChoice) ? searchChoice : 'standard';
   if (!enabled) return;
   const standard = {
+    'bge-m3': 'local BGE-M3 multilingual embeddings',
+    'my-model': 'the search model trained on your library',
     'local-tfidf': 'keyword matching',
     'local-bm25': 'BM25 keyword ranking',
     'local-semantic': 'semantic similarity',
     'local-hybrid': 'keywords and semantic similarity',
   }[state.default_search] || 'the configured search method';
-  ranking.title = 'Standard search uses ' + standard +
-    '. Trained search learns from examples. Advanced uses graph search. Neural uses a trained network.';
-  byId('rankHelp').textContent = ranking.title;
+  byId('rankHelp').textContent = 'Applies to My files and LangChain. Standard search uses ' + standard +
+    '. Trained search learns from examples. Advanced adds graph search. Neural uses a trained network.';
 }
 
 function renderSource() {
+  const general = source.value === 'general';
   const web = source.value === 'web';
+  connectionStatus();
   renderRanking();
   const count = state.documents.filter(searchable).length;
   const commandsOnly = needsDocument();
   byId('docCount').textContent = state.documents.length;
-  byId('sourceIcon').setAttribute('href', web ? '#s-web' : '#s-books');
-  source.title = currentId ? 'Changing sources starts a new chat' : 'Choose where to search';
+  for (const tab of modeButtons) {
+    const active = tab.dataset.mode === source.value;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-checked', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  }
+  byId('modes').title = currentId ? 'Switching starts a new chat. This one stays in the sidebar.' : '';
   byId('attach').hidden = web;
-  byId('privacy').textContent = (web ? 'Atlas downloads public guides. ' : '') +
-    (state.ready ? 'Gemini may receive your question and relevant passages. Notes and chat history stay local.' :
-      'Atlas answers locally. Check the cited text.');
-  byId('intro').textContent = web ? 'Explore Minecraft Bedrock add-ons with Microsoft’s creator guides.' :
-    count ? 'Ask about crafting, survival or farming. Open a citation to read the guide.' :
-      'Add a game guide to start asking questions.';
+  const documentPrivacy = {
+    gemini: 'Gemini may receive your question and relevant passages. Notes and chat history stay local.',
+    qwen: 'Qwen selects quotes on this PC. Your question and passages stay local.',
+    'local-missing': 'Qwen is unavailable. Atlas selects quotes locally. Check the cited text.',
+    extractive: 'Atlas answers locally. Check the cited text.',
+  };
+  byId('privacy').textContent = general ? (state.ready ?
+    'Gemini receives your question and up to three recent exchanges from this chat. Files and saved notes stay separate.' :
+    'Set GEMINI_API_KEY in .env and restart Atlas for general chat. Calculations work offline.') :
+    (web ? 'Atlas downloads public guides. ' : '') + (documentPrivacy[state.document_model] ||
+      (state.ready ? documentPrivacy.gemini : documentPrivacy.extractive));
+  byId('intro').textContent = general ? 'Ask a question, work through a problem or draft something together.' :
+    web ? 'Explore the LangChain guides with links to the original pages.' :
+    count ? 'Search ' + count + ' local document' + (count === 1 ? '' : 's') + ' and get answers with sources.' :
+      'Add a document to start asking questions about your library.';
   question.placeholder = commandsOnly ? 'Enter /help to see commands…' :
-    currentId ? 'Ask a follow-up…' : web ? 'Ask about Minecraft add-ons…' : 'Ask about a game, item or quest…';
-  const examples = commandsOnly ? [
+    currentId ? 'Ask a follow-up…' : general ? 'Ask anything…' : web ? 'Ask about LangChain…' : 'Ask about your documents…';
+  const examples = general && state.ready ? [
+    ['chat', 'Help me write a polite follow-up email.'],
+    ['books', 'Explain how Wi-Fi works in simple terms.'],
+    ['code', 'Lập kế hoạch học Python trong 7 ngày.'],
+  ] : commandsOnly ? [
     ['books', '/help'],
+    ['code', '/forecast 10,12,14,16,18,20 steps=3'],
+    ['archive', '/tutor linear algebra'],
   ] : web ? [
-    ['web', 'What is a behavior pack?'],
-    ['code', 'Which pack changes appearance?'],
-    ['books', 'What packs add new entity types?'],
+    ['web', 'How do Deep Agents use subagents?'],
+    ['code', 'How can I stream tool results?'],
+    ['books', 'How does RAG work in Deep Agents?'],
   ] : [
-    ['shield', 'How do I craft a bed in Minecraft?', 'minecraft.md'],
-    ['books', 'How long do parsnips take to grow in Stardew Valley?', 'stardew_valley.md'],
-    ['archive', 'How do I make a Work Bench in Terraria?', 'terraria.md'],
+    ['books', 'Which file formats does Atlas support?', 'Atlas/atlas-help.md'],
+    ['web', 'What is machine learning?', 'Knowledge/Technology/Computing.md'],
+    ['chat', 'Sao Mộc là hành tinh thứ mấy?', 'Knowledge/Science/Solar system.md'],
+    ['code', 'What is 84 divided by 7, plus 5?'],
+    ['chat', '/help'],
   ];
   byId('suggestions').replaceChildren();
   for (const [symbol, text, file] of examples) {
-    if (file && !state.documents.some(doc => doc.name === file)) continue;
+    if (file && (general || !state.documents.some(doc => doc.name === file))) continue;
     const el = button(text, () => {
       question.value = text;
       resizeInput();
@@ -181,8 +297,9 @@ function renderSource() {
     el.append(icon('choice'), node('span', '', text));
     el.title = 'Use this question';
     byId('suggestions').append(el);
+    if (byId('suggestions').childElementCount === 3) break;
   }
-  showMessage('error', commandsOnly ? 'Add a game guide to search or use /help to see commands.' : '');
+  showMessage('error', commandsOnly ? 'Add a document to search or use /help to see commands.' : '');
   syncControls();
 }
 
@@ -207,11 +324,13 @@ function renderChats() {
 
 async function refresh() {
   const response = await api('state');
+  if (!state.csrf && !response.ready) source.value = 'local';
   Object.assign(state, { trained_ready: false, advanced_ready: false, neural_ready: false, default_search: '' }, response);
-  connectionStatus();
+  byId('openPC').hidden = !state.pc_enabled;
   renderSource();
   renderChats();
   renderDocuments();
+  watchWarmup();
 }
 
 function toggleNav(open) {
@@ -274,10 +393,12 @@ async function loadChat(chat) {
   }
 }
 
-function changeSource() {
+function changeSource(mode) {
+  if (mode === source.value) return;
+  source.value = mode;
   if (currentId) {
     newChat(true);
-    toast('Source changed. Your previous chat is saved.');
+    toast('New chat started. Your previous chat is saved.');
   } else renderSource();
 }
 
@@ -342,7 +463,7 @@ function formatAnswer(text, sources) {
   return out;
 }
 
-function message({role, content, sources = [], mode, elapsed, confidence, checks}) {
+function message({role, content, sources = [], mode, elapsed, confidence, checks, turn: savedTurn}) {
   const article = node('article', 'message');
   if (role === 'user') {
     article.setAttribute('aria-label', 'You');
@@ -367,18 +488,40 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
   }, '', 'copy');
   copy.append('Copy');
   const chat = currentId;
-  const turn = thread.querySelectorAll('.byline').length + 1;
+  // Only a full history replay can infer the position from earlier messages.
+  const turn = savedTurn ?? thread.querySelectorAll('.byline').length + 1;
   const rate = button('Give feedback on answer ' + turn, () => openFeedback(chat, turn), 'rate', 'review');
   rate.append('Feedback');
   meta.append(copy, rate);
-  const modes = {verified: 'Verified quotes', extractive: 'Local answer', fallback: 'Local answer · Gemini unavailable'};
-  if (mode) meta.append('· ', modes[mode] || mode);
-  if (Number.isFinite(elapsed)) meta.append(' · ', elapsed < 0.1 ? '<0.1 s' : elapsed.toFixed(1) + ' s');
-  if (Number.isFinite(confidence)) meta.append(' · Retrieval score ', percent(confidence));
-  if (checks) meta.append(' · Citation checks ', String(checks.accepted), ' accepted, ', String(checks.rejected), ' rejected');
-  if (checks?.recovered) meta.append(' · Recovered by graph search');
+  // Keep the footer short. Technical details stay one hover or focus away.
+  const modes = {general: 'Chat', calculator: 'Calculated', verified: 'Verified quotes',
+    extractive: 'Local answer', fallback: 'Local answer · Quote selector unavailable'};
+  const details = [];
+  if (Number.isFinite(elapsed)) details.push(elapsed < 0.1 ? '<0.1 s' : elapsed.toFixed(1) + ' s');
+  if (Number.isFinite(confidence)) details.push('Retrieval score ' + percent(confidence));
+  if (checks) details.push('Citation checks: ' + checks.accepted + ' accepted, ' + checks.rejected + ' rejected');
+  if (checks?.recovered) details.push('Recovered by graph search');
+  if (mode) {
+    const label = node('span', 'mode', modes[mode] || mode);
+    if (details.length) {
+      label.title = details.join(' · ');
+      label.tabIndex = 0;
+    }
+    meta.append(label);
+  }
   article.append(meta);
   return article;
+}
+
+// What the pending reply says at each stage the server reports.
+const STAGES = {
+  warming: 'Loading search models. Only the first question after a restart waits for this…',
+  searching: 'Searching…', ranking: 'Ranking passages…', answering: 'Choosing quotes…',
+  checking: 'Checking citations…',
+};
+
+function stopAnswer() {
+  controller?.abort();
 }
 
 async function send(event) {
@@ -386,31 +529,58 @@ async function send(event) {
   const prompt = question.value.trim();
   if (!prompt || busy || byId('send').disabled) return;
   busy = true;
+  controller = new AbortController();
   showMessage('error', '');
   enterThread(currentId ? byId('title').textContent : prompt);
   const user = message({role: 'user', content: prompt});
-  const loading = node('div', 'message pending', source.value === 'web' ? 'Checking Minecraft creator guides…' : 'Checking the local library…');
+  const working = source.value === 'general' ? 'Thinking…' :
+    source.value === 'web' ? 'Checking LangChain documentation…' : 'Checking the local library…';
+  const loading = node('div', 'message pending');
+  const label = node('span', '', working);
+  // The timer is visual only, so screen readers hear stage changes, not every second.
+  const clock = node('span', 'elapsed');
+  clock.setAttribute('aria-hidden', 'true');
+  loading.append(label, clock);
+  const started = Date.now();
+  const tick = setInterval(() => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    clock.textContent = seconds >= 2 ? seconds + ' s' : '';
+  }, 1000);
   thread.append(user, loading);
   thread.scrollTop = thread.scrollHeight;
+  syncControls();
   try {
     const request = { question: prompt, chat_id: currentId, source: source.value };
-    if (['advanced', 'neural'].includes(ranking.value)) request.ranking = ranking.value;
-    else request.trained = ranking.value === 'trained';
-    const data = await api('ask', 'POST', request);
+    if (source.value !== 'general') {
+      if (['advanced', 'neural'].includes(ranking.value)) request.ranking = ranking.value;
+      else request.trained = ranking.value === 'trained';
+    }
+    const data = await askStreaming(request, stage => {
+      label.textContent = STAGES[stage] || working;
+    }, controller.signal);
     currentId = data.chat_id;
     const answer = message({role: 'assistant', content: data.answer, ...data});
     loading.replaceWith(answer);
     // Reveal short replies in full and start long replies at their first line.
     answer.scrollIntoView({block: answer.offsetHeight > thread.clientHeight ? 'start' : 'nearest'});
+    if (state.warm?.state === 'warming') state.warm = { state: 'ready' };
     try { await refresh(); } catch { toast('Reload to refresh the conversation list.'); }
   } catch (err) {
     loading.remove();
     user.remove();
     question.value = prompt;
     if (!currentId) newChat(true);
-    showMessage('error', err.message, true);
+    if (err?.name === 'AbortError') {
+      // The server finishes the turn it started, so the answer may still appear in this chat.
+      toast('Stopped. Atlas may still save this answer to the chat.');
+      setTimeout(() => refresh().catch(() => {}), 5000);
+    } else {
+      showMessage('error', err.message, true);
+    }
   } finally {
+    clearInterval(tick);
     busy = false;
+    controller = null;
     resizeInput();
     if (!mobile.matches) question.focus({preventScroll: true});
   }
@@ -423,46 +593,91 @@ function sizeLabel(bytes) {
 
 function renderDocuments() {
   const list = byId('documents');
+  const expanded = new Set([...list.querySelectorAll('details[open]')].map(el => el.dataset.folder));
+  const query = byId('filterDocuments').value.trim().toLowerCase();
+  const docs = state.documents.filter(doc => doc.name.toLowerCase().includes(query));
+  const info = state.knowledge || {};
+  const status = info.status === 'failed' ? 'Wikidata refresh failed. Saved documents are still available.' :
+    info.status === 'checking' ? 'Checking for Wikidata updates…' :
+    info.updated ? 'Wikidata · ' + info.items + ' entries in ' + info.topics + ' topics · ' +
+      (info.refresh_minutes === 1 ? 'Every minute' : 'Every ' + info.refresh_minutes + ' minutes') +
+      ' · Last synced ' + new Date(info.updated * 1000).toLocaleString() : '';
+  showMessage('knowledgeStatus', status, info.status === 'failed');
   list.replaceChildren();
-  byId('docHeading').textContent = 'Documents (' + state.documents.length + ')';
-  if (!state.documents.length) list.append(node('p', 'empty', 'No documents yet.'));
-  for (const doc of state.documents) {
-    const row = node('div', 'row');
-    const open = button(doc.name, () => preview(doc.name), '', 'file');
-    const title = node('span', 'truncate', doc.name);
-    title.append(node('small', '', (doc.removable ? 'Uploaded' : 'Built-in') + ' · ' + sizeLabel(doc.size) +
-      (searchable(doc) ? '' : ' · Excluded from game search')));
-    open.append(title);
-    row.append(open);
-    if (doc.removable) row.append(button('Delete ' + doc.name, () => confirmDelete(doc, 'documents'), 'icon remove', 'trash'));
-    list.append(row);
+  byId('docHeading').textContent = 'Documents (' + docs.length + ')';
+  if (!docs.length) list.append(node('p', 'empty', query ? 'No matching files.' : 'No documents yet.'));
+  const groups = new Map();
+  for (const doc of docs) {
+    const folder = doc.removable ? 'Uploads' : doc.name.split('/').slice(0, -1).join('/') || 'Library';
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push(doc);
+  }
+  for (const [folder, files] of groups) {
+    const group = node('details');
+    group.dataset.folder = folder;
+    group.open = !!query || groups.size === 1 || expanded.has(folder) || folder === 'Uploads';
+    group.append(node('summary', '', folder.replaceAll('/', ' / ') + ' (' + files.length + ')'));
+    for (const doc of files) group.append(documentRow(doc));
+    list.append(group);
   }
 }
+
+function documentRow(doc) {
+  const row = node('div', 'row');
+  const open = button(doc.name, () => preview(doc.name), '', 'file');
+  const title = node('span', 'truncate', doc.name.split('/').pop());
+  title.append(node('small', '', (doc.kind ? doc.kind + ' · ' : '') + (doc.removable ? 'Uploaded' : 'Local file') +
+    ' · ' + sizeLabel(doc.size) + (isCSV(doc.name) ? ' · Analysis only' : '')));
+  open.append(title);
+  row.append(open);
+  if (doc.removable) row.append(button('Delete ' + doc.name, () => confirmDelete(doc, 'documents'), 'icon remove', 'trash'));
+  return row;
+}
+
+byId('filterDocuments').oninput = renderDocuments;
 
 function openLibrary() {
   closeMobileNav();
+  byId('filterDocuments').value = '';
+  renderDocuments();
   if (!uploading) showMessage('libraryFeedback', '');
   library.showModal();
+  refresh().catch(err => showMessage('libraryFeedback', err.message, true));
 }
 
-async function preview(name) {
+function showDocument(name, content) {
   byId('fileTitle').textContent = name;
   const text = byId('fileText');
-  text.textContent = 'Loading…';
+  text.replaceChildren(content);
   viewer.showModal();
+  text.scrollTop = 0;
+}
+
+viewer.onclose = () => {
+  if (viewer.open) return; // A new preview can open before the close event runs.
+  byId('fileTitle').textContent = '';
+  byId('fileText').replaceChildren();
+};
+
+async function preview(name) {
+  // Each request writes to its own node, even when the same filename is reopened.
+  const text = node('span', '', 'Loading…');
+  showDocument(name, text);
   try {
     const data = await api('source?name=' + encodeURIComponent(name));
-    if (byId('fileTitle').textContent === name) text.textContent = data.text;
+    text.replaceChildren();
+    for (const part of data.text.split(/^(## https:\/\/www\.wikidata\.org\/wiki\/Q\d+)$/gm)) {
+      text.append(/^## https:\/\/www\.wikidata\.org\/wiki\/Q\d+$/.test(part) ? citation(part.slice(3)) : part);
+    }
   } catch (err) {
-    if (byId('fileTitle').textContent === name) text.textContent = err.message;
+    text.textContent = err.message;
   }
-  text.scrollTop = 0;
 }
 
 async function upload(file) {
   if (!file || uploading) return;
   if (file.size > 5 * 1024 * 1024) return showMessage('libraryFeedback', 'Choose a file no larger than 5 MiB.', true);
-  if (!/\.(md|pdf|txt|docx)$/i.test(file.name)) return showMessage('libraryFeedback', 'Choose a PDF, DOCX, TXT or Markdown file.', true);
+  if (!/\.(md|pdf|txt|docx|html?|json|csv)$/i.test(file.name)) return showMessage('libraryFeedback', 'Choose a PDF, DOCX, TXT, Markdown, HTML, JSON or CSV file.', true);
   const form = new FormData();
   form.append('file', file);
   showMessage('libraryFeedback', 'Adding ' + file.name + '…');
@@ -472,10 +687,8 @@ async function upload(file) {
   try {
     await api('documents', 'POST', form);
     await refresh();
-    const added = state.documents.find(doc => doc.name === file.name);
-    showMessage('libraryFeedback', added && !searchable(added) ?
-      'Saved but excluded from search. Include “Game guide” and the game title in the text.' :
-      file.name + ' added to your library.');
+    showMessage('libraryFeedback', file.name + (isCSV(file.name) ?
+      ' is ready for /forecast and /simulate. CSV files stay out of document search.' : ' is ready to search.'));
   } catch (err) {
     showMessage('libraryFeedback', err.message, true);
   } finally {
@@ -529,31 +742,46 @@ mobile.addEventListener('change', () => {
   document.querySelector('main').inert = false;
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.querySelector('dialog[open]')) closeMobileNav();
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (controller) stopAnswer();
+  else closeMobileNav();
 });
 byId('newChat').onclick = () => newChat();
-source.onchange = changeSource;
+for (const tab of modeButtons) tab.onclick = () => changeSource(tab.dataset.mode);
+byId('modes').onkeydown = event => {
+  // Arrow keys move between tabs, as in any radio group.
+  const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+  if (!step || busy) return;
+  event.preventDefault();
+  const index = modeButtons.findIndex(tab => tab.dataset.mode === source.value);
+  const next = modeButtons[(index + step + modeButtons.length) % modeButtons.length];
+  changeSource(next.dataset.mode);
+  next.focus();
+};
 ranking.onchange = () => {
-  rankingChoices[source.value] = ranking.value;
-  try { sessionStorage.setItem('atlas.ranking.' + source.value, ranking.value); }
+  searchChoice = ranking.value;
+  try { sessionStorage.setItem('atlas.ranking', ranking.value); }
   catch { /* This choice still applies until the page closes. */ }
 };
 question.oninput = resizeInput;
 question.onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    byId('composer').requestSubmit();
+    // Enter never stops a running answer; only Stop or Esc does.
+    if (!busy) byId('composer').requestSubmit();
   }
 };
 byId('composer').onsubmit = send;
+byId('send').onclick = event => {
+  if (!controller) return;
+  event.preventDefault();
+  stopAnswer();
+};
 for (const close of document.querySelectorAll('[data-close]')) close.onclick = () => close.closest('dialog').close();
 byId('attach').onclick = byId('openLibrary').onclick = openLibrary;
 byId('useLibrary').onclick = () => {
   library.close();
-  if (source.value !== 'local') {
-    source.value = 'local';
-    changeSource();
-  }
+  changeSource('local');
   question.focus();
 };
 const drop = byId('dropzone');
@@ -576,7 +804,7 @@ const review = byId('review');
 const feedback = byId('feedback');
 const feedbackForm = byId('feedbackForm');
 const correction = byId('correction');
-const scopeName = value => value === 'web' ? 'Bedrock add-ons' : 'Local guides';
+const scopeName = value => value === 'general' ? 'Chat' : value === 'web' ? 'LangChain' : 'My files';
 let reviewOffset = 0;
 
 async function loadQueue(offset = 0) {
@@ -633,11 +861,12 @@ async function openFeedback(chat, turn) {
     byId('reviewAnswer').replaceChildren(formatAnswer(row.answer, row.sources));
     byId('reviewAnswer').scrollTop = 0;
     correction.replaceChildren(new Option('No correction', ''));
+    correction.hidden = correction.labels[0].hidden = row.source === 'general';
     for (const name of data.choices[row.source]) correction.add(new Option(name, name));
     if (row.correction && data.choices[row.source].includes(row.correction)) correction.value = row.correction;
     byId('approvalInfo').textContent = local ?
       'Only approved questions and source labels can be used for offline training. Saving or editing feedback requires separate approval.' :
-      'Web feedback is saved for your review only.';
+      'Feedback is saved for your review only.';
     showMessage('feedbackStatus', stale ? 'The source changed. Choose the current source and save again.' :
       row.approved ? 'Approved for offline training.' : row.id ? 'Feedback saved.' : scopeName(row.source));
     const update = () => {
@@ -704,7 +933,7 @@ async function showNotes(status = '') {
 
 byId('openMemory').onclick = () => {
   closeMobileNav();
-  noteScope.value = source.value;
+  noteScope.value = source.value === 'general' ? 'local' : source.value;
   note.value = '';
   byId('memory').showModal();
   showNotes();
@@ -773,10 +1002,14 @@ async function loadMetrics() {
       number(data.failed) + ' failed' : 'Ask a question to see response times.');
     stats('Chat activity', [
       ['Requests', number(data.requests)], ['Average time', duration(data.avg_ms)], ['95th percentile', duration(data.p95_ms)],
-      ['Model calls', number(data.model_calls)], ['Input tokens', number(data.input_tokens)], ['Output tokens', number(data.output_tokens)],
+      ['Model calls', number(data.model_calls)], ['Gemini calls', number(data.remote_model_calls)],
+      ['Local calls', number(data.local_model_calls)],
     ]);
     const estimate = Number.isFinite(data.estimated_usd) ? '$' + data.estimated_usd.toFixed(4) : 'Unavailable';
-    body.append(node('p', 'cost', 'Estimated cost · ' + estimate));
+    const usage = node('p', 'cost', 'Gemini tokens · ' + number(data.input_tokens) + ' input · ' +
+      number(data.output_tokens) + ' output');
+    usage.append(node('br'), 'Estimated Gemini cost · ' + estimate);
+    body.append(usage);
     const result = data.benchmark;
     if (result) {
       stats(result.method + ' ' + (result.split || 'benchmark') + ' · ' + number(result.questions) + ' questions', [
@@ -802,17 +1035,120 @@ byId('openMetrics').onclick = () => {
 };
 byId('refreshMetrics').onclick = loadMetrics;
 
+// PC search has its own authorization, request endpoint and ephemeral display.
+const pcPanel = byId('pc');
+const pcAnswers = byId('pcAnswers');
+let pcTimer;
+let pcTurn = 0;
+async function updatePC() {
+  clearTimeout(pcTimer);
+  if (!pcPanel.open) return;
+  try {
+    if (pcTicket) {
+      pcSession = (await api('pc/unlock', 'POST', {})).session;
+      pcTicket = '';
+    }
+    if (!pcSession) {
+      showMessage('pcStatus', 'Double-click Open Atlas PC.cmd in the Atlas project folder to open a private tab.');
+      return;
+    }
+    const info = await api('pc/status');
+    if (!pcPanel.open) return;
+    const summary = info.drives.join(' and ') + ' · ' + info.indexed.toLocaleString() + ' documents indexed';
+    showMessage('pcStatus', summary + (info.state === 'ready' ? ' · Ready' :
+      info.state === 'failed' ? ' · Scan interrupted, retrying automatically' : ' · Scanning…'));
+    if (byId('pcForm').hidden) {
+      byId('pcForm').hidden = false;
+      byId('pcQuestion').focus();
+    }
+    pcTimer = setTimeout(updatePC, info.state === 'ready' ? 30000 : 3000);
+  } catch (err) {
+    showMessage('pcStatus', err.message, true);
+  }
+}
+function openPC() {
+  closeMobileNav();
+  pcPanel.showModal();
+  updatePC();
+}
+byId('openPC').onclick = openPC;
+pcPanel.onclose = () => {
+  pcTurn++;
+  clearTimeout(pcTimer);
+  pcAnswers.replaceChildren();
+  byId('pcQuestion').value = '';
+  byId('pcForm').hidden = true;
+};
+byId('pcForm').onsubmit = async event => {
+  event.preventDefault();
+  const input = byId('pcQuestion');
+  const prompt = input.value.trim();
+  if (!prompt || byId('pcAsk').disabled) return;
+  const turn = ++pcTurn;
+  const article = node('article');
+  const answer = node('p', '', 'Searching local documents…');
+  article.append(node('strong', '', prompt), answer);
+  pcAnswers.append(article);
+  pcAnswers.scrollTop = pcAnswers.scrollHeight;
+  byId('pcAsk').disabled = true;
+  input.value = '';
+  try {
+    const result = await api('pc/ask', 'POST', {question: prompt});
+    if (turn !== pcTurn) return;
+    answer.textContent = result.answer;
+    for (const name of result.sources) {
+      const link = button(name, () => {
+        showDocument(name, result.excerpts[name].join('\n\n…\n\n'));
+      }, 'cite', 'file');
+      link.append(node('span', 'truncate', name));
+      article.append(link);
+    }
+    article.scrollIntoView({block: 'nearest'});
+  } catch (err) {
+    answer.textContent = err.message;
+    answer.classList.add('error');
+  } finally {
+    byId('pcAsk').disabled = false;
+    if (turn === pcTurn) input.focus();
+  }
+};
+byId('pcQuestion').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    byId('pcForm').requestSubmit();
+  }
+};
+
 async function connect() {
+  clearTimeout(retryTimer);
   syncControls();
   try {
+    // Clear an old connection error first; refresh() may show its own message.
+    if (retryDelay > 2000) showMessage('error', '');
     await refresh();
+    retryDelay = 2000;
+    if (pcTicket) openPC();
   } catch (err) {
     byId('status').textContent = 'Disconnected';
-    showMessage('error', err.message, true);
-    const retry = button('Retry', connect);
-    retry.textContent = 'Retry';
+    // Keep trying in the background, more slowly each time, until the server is back.
+    const seconds = Math.round(retryDelay / 1000);
+    showMessage('error', err.message + ' Retrying in ' + seconds + ' s.', true);
+    const retry = button('Retry now', connect);
+    retry.textContent = 'Retry now';
     byId('error').append(retry);
+    retryTimer = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 30000);
   }
 }
 
+globalThis.addEventListener?.('offline', () => {
+  byId('status').textContent = 'Offline';
+});
+globalThis.addEventListener?.('online', () => connect());
+
 connect();
+
+// Installable app: the worker caches only the page shell, never questions or answers.
+if (globalThis.isSecureContext && globalThis.navigator?.serviceWorker) {
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* The app works without it. */ });
+}

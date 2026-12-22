@@ -1,0 +1,175 @@
+{
+  "description": "Development and calibration questions of the shape 'the entity is in the library, the asked attribute is not' (negatives), with matching questions where the attribute IS in the library (positives). Written 2026-12-22 from data/ only. Each negative's attribute was checked with grep to be absent from data/. They avoid the entities and attributes QA described for evals/test-v2.json and are not translations or paraphrases of evaluate.py's UNANSWERABLE list. Positives only use Wikidata knowledge files, which build_pairs does not split, or Atlas entries in the training side of split_pairs(build_pairs(docs), 0.25, 42). Never add test questions here. A positive counts as answered when the reply contains any one of its answers (a full source sentence; English or Vietnamese line).",
+  "negatives": [
+    "What is the population of Bangkok?",
+    "How tall is the Eiffel Tower?",
+    "When was the Eiffel Tower built?",
+    "Who designed the Eiffel Tower?",
+    "When was the Mona Lisa painted?",
+    "What is the capital of Kenya?",
+    "What currency does Japan use?",
+    "Who invented chess?",
+    "How many people speak Spanish?",
+    "What is the boiling point of water?",
+    "What is the surface temperature of Venus?",
+    "How deep is the Indian Ocean?",
+    "Who created JavaScript?",
+    "What is the default value of ATLAS_INPUT_USD_PER_MILLION?",
+    "How do I increase the 150-page limit for PDFs?",
+    "How do I raise the 5 MiB upload limit?",
+    "How long does finetune.py take to train a model?",
+    "How long does Ask this PC take to scan a drive?",
+    "Diện tích của Seoul là bao nhiêu?",
+    "Tháp Eiffel cao bao nhiêu mét?",
+    "Ai đã tạo ra ngôn ngữ Java?",
+    "Nhật Bản dùng đơn vị tiền tệ nào?",
+    "Nhiệt độ sôi của nước là bao nhiêu?",
+    "Làm sao để tăng giới hạn 150 trang PDF?",
+    "Giá trị mặc định của ATLAS_INPUT_USD_PER_MILLION là gì?",
+    "Bức tranh Mona Lisa được vẽ vào năm nào?"
+  ],
+  "positives": [
+    {
+      "question": "Who painted the Mona Lisa?",
+      "answers": [
+        "Mona Lisa — oil painting by Leonardo da Vinci in the Louvre, Paris.",
+        "Mona Lisa — bức tranh của Leonardo da Vinci."
+      ]
+    },
+    {
+      "question": "When was Leonardo da Vinci born?",
+      "answers": [
+        "Leonardo da Vinci — Italian Renaissance polymath (1452−1519)."
+      ]
+    },
+    {
+      "question": "What is the atomic number of sodium?",
+      "answers": [
+        "sodium — chemical element with symbol Na and atomic number 11.",
+        "natri — nguyên tố hóa học và là một kim loại kiềm có số nguyên tử 11."
+      ]
+    },
+    {
+      "question": "How many hydrogen atoms does a water molecule have?",
+      "answers": [
+        "water — chemical compound whose molecules are formed by two hydrogen atoms and one oxygen atom."
+      ]
+    },
+    {
+      "question": "How high is Mount Everest?",
+      "answers": [
+        "Everest — ngọn núi cao nhất Trái Đất, với độ cao 8,848 mét so với mực nước biển."
+      ]
+    },
+    {
+      "question": "Who created Python?",
+      "answers": [
+        "Python — ngôn ngữ lập trình bậc cao cho các mục đích lập trình đa năng, do Guido van Rossum tạo ra và lần đầu ra mắt vào năm 1991."
+      ]
+    },
+    {
+      "question": "Which year was Python first released?",
+      "answers": [
+        "Python — ngôn ngữ lập trình bậc cao cho các mục đích lập trình đa năng, do Guido van Rossum tạo ra và lần đầu ra mắt vào năm 1991."
+      ]
+    },
+    {
+      "question": "When did Aristotle die?",
+      "answers": [
+        "Aristoteles — nhà bác học Hy Lạp cổ đại (384–322 TCN)."
+      ]
+    },
+    {
+      "question": "How many players does a game of chess have?",
+      "answers": [
+        "cờ vua — Trò chơi, môn thể thao cho 2 người chơi và vận dụng trí óc để đánh bại quân cờ đối phương."
+      ]
+    },
+    {
+      "question": "What are Saturn's rings made of?",
+      "answers": [
+        "Saturn — sixth planet in the Solar System, with a ring system mainly composed of ice particles."
+      ]
+    },
+    {
+      "question": "Where is the Eiffel Tower?",
+      "answers": [
+        "Eiffel Tower — tower located on the Champ de Mars in Paris, France."
+      ]
+    },
+    {
+      "question": "How many dimensions do BGE-M3 embeddings have?",
+      "answers": [
+        "bge-m3 ranking: multilingual BGE-M3 embeddings with 1,024 dimensions and a limit of 512 tokens per passage."
+      ]
+    },
+    {
+      "question": "What share of the local-hybrid score comes from keywords?",
+      "answers": [
+        "local-hybrid ranking: 55 percent keyword score and 45 percent embedding similarity from the potion-base-8M encoder."
+      ]
+    },
+    {
+      "question": "What is the default Gemini model in Atlas?",
+      "answers": [
+        "Atlas uses the model named in GEMINI_MODEL in .env, which defaults to gemini-3.5-flash-lite; restart Atlas after changing it."
+      ]
+    },
+    {
+      "question": "What is the minimum cosine similarity for local-semantic search?",
+      "answers": [
+        "local-semantic ranking: embedding similarity only, keeping passages with a cosine similarity of at least 0.30."
+      ]
+    },
+    {
+      "question": "How many characters of overlap do Atlas chunks have?",
+      "answers": [
+        "Chunk: a short section of a document that is indexed and ranked on its own; Atlas splits documents into chunks of up to 1,000 characters with 200 characters of overlap."
+      ]
+    },
+    {
+      "question": "How many characters of text can one upload contain?",
+      "answers": [
+        "Each upload can contain up to 200,000 characters and must be at most 5 MiB."
+      ]
+    },
+    {
+      "question": "Ai đã vẽ bức tranh Mona Lisa?",
+      "answers": [
+        "Mona Lisa — oil painting by Leonardo da Vinci in the Louvre, Paris.",
+        "Mona Lisa — bức tranh của Leonardo da Vinci."
+      ]
+    },
+    {
+      "question": "Leonardo da Vinci sinh năm nào?",
+      "answers": [
+        "Leonardo da Vinci — Italian Renaissance polymath (1452−1519)."
+      ]
+    },
+    {
+      "question": "Số nguyên tử của natri là bao nhiêu?",
+      "answers": [
+        "sodium — chemical element with symbol Na and atomic number 11.",
+        "natri — nguyên tố hóa học và là một kim loại kiềm có số nguyên tử 11."
+      ]
+    },
+    {
+      "question": "Đỉnh Everest cao bao nhiêu mét?",
+      "answers": [
+        "Everest — ngọn núi cao nhất Trái Đất, với độ cao 8,848 mét so với mực nước biển."
+      ]
+    },
+    {
+      "question": "Ai đã tạo ra ngôn ngữ Python?",
+      "answers": [
+        "Python — ngôn ngữ lập trình bậc cao cho các mục đích lập trình đa năng, do Guido van Rossum tạo ra và lần đầu ra mắt vào năm 1991."
+      ]
+    },
+    {
+      "question": "Atlas đọc tối đa bao nhiêu trang của một tệp PDF?",
+      "answers": [
+        "Atlas reads at most 150 pages from each PDF."
+      ]
+    }
+  ]
+}

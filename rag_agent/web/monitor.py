@@ -16,14 +16,17 @@ from typing import Any
 @dataclass
 class Usage:
     calls: int = 0
+    local_calls: int = 0
     inputs: int = 0
     outputs: int = 0
     reported: int = 0
     lock: Lock = field(default_factory=Lock)
 
-    def start(self, count: int = 1) -> None:
+    def start(self, count: int = 1, *, local: bool = False) -> None:
         with self.lock:
             self.calls += count
+            if local:
+                self.local_calls += count
 
     def tokens(self, data: Any) -> None:
         if not data:
@@ -73,13 +76,17 @@ class Monitor:
             rows = list(self.samples)
         times = sorted(ms for ms, _, _ in rows)
         calls = sum(u.calls for _, u, _ in rows)
+        local_calls = sum(u.local_calls for _, u, _ in rows)
+        remote_calls = calls - local_calls
         inputs = sum(u.inputs for _, u, _ in rows)
         outputs = sum(u.outputs for _, u, _ in rows)
-        complete = calls == sum(u.reported for _, u, _ in rows)
+        complete = remote_calls == sum(u.reported for _, u, _ in rows)
+        cost = estimate(inputs, outputs) if remote_calls else 0.0
         return {
             "requests": len(rows), "failed": sum(not ok for _, _, ok in rows),
             "avg_ms": round(sum(times) / max(1, len(times)), 1),
             "p95_ms": round(times[math.ceil(0.95 * len(times)) - 1], 1) if times else 0,
-            "model_calls": calls, "input_tokens": inputs, "output_tokens": outputs,
-            "estimated_usd": estimate(inputs, outputs) if complete else None,
+            "model_calls": calls, "local_model_calls": local_calls, "remote_model_calls": remote_calls,
+            "input_tokens": inputs, "output_tokens": outputs,
+            "estimated_usd": cost if complete else None,
         }

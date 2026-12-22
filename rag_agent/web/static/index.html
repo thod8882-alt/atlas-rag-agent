@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fafbf8">
-  <title>Atlas · Video game guides</title>
+  <title>Atlas · Chat</title>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/app.js"></script>
 </head>
@@ -27,6 +30,7 @@
     <symbol id="s-note" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5zM9 8h6m-6 4h4"/></symbol>
     <symbol id="s-chart" viewBox="0 0 24 24"><path d="M3 3v17h18M8 15v-4m5 4V5m5 10V8" stroke-width="2"/></symbol>
     <symbol id="s-send" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7" stroke-width="2.1"/></symbol>
+    <symbol id="s-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></symbol>
     <symbol id="s-choice" viewBox="0 0 24 24"><path d="M5 18 18 5M6 5h12v12"/></symbol>
     <symbol id="s-paperclip" viewBox="0 0 24 24"><path d="m20.5 11-8.1 8.2a6 6 0 0 1-8.5-8.5l8-8a4 4 0 0 1 5.7 5.7l-8 8a2 2 0 0 1-2.85-2.8l7.6-7.6"/></symbol>
     <symbol id="s-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8m-8 4h5"/></symbol>
@@ -44,12 +48,16 @@
       <button class="icon" id="hideNav" aria-label="Close sidebar" title="Close sidebar"><svg><use href="#s-left"/></svg></button>
     </div>
     <button class="primary" id="newChat"><svg><use href="#s-plus"/></svg>New chat</button>
-    <button id="openLibrary"><svg><use href="#s-books"/></svg>Game guides<span class="count" id="docCount">–</span></button>
-    <button id="openReview"><svg><use href="#s-review"/></svg>Review answers</button>
-    <button id="openMemory"><svg><use href="#s-note"/></svg>Memory</button>
-    <button id="openMetrics"><svg><use href="#s-chart"/></svg>Performance</button>
+    <button id="openLibrary"><svg><use href="#s-books"/></svg>My files<span class="count" id="docCount">–</span></button>
+    <button id="openPC" hidden><svg><use href="#s-device"/></svg>This PC</button>
     <h2 class="eyebrow">Conversations</h2>
     <nav id="chats" aria-label="Saved chats"></nav>
+    <details class="more">
+      <summary>More</summary>
+      <button id="openReview"><svg><use href="#s-review"/></svg>Review answers</button>
+      <button id="openMemory"><svg><use href="#s-note"/></svg>Memory</button>
+      <button id="openMetrics"><svg><use href="#s-chart"/></svg>Performance</button>
+    </details>
     <div class="storage"><svg><use href="#s-device"/></svg>Chats saved on this device</div>
   </aside>
   <main>
@@ -58,47 +66,38 @@
       <span class="truncate" id="title">New conversation</span>
       <div class="status"><span class="dot"></span><span id="status">Connecting…</span></div>
     </header>
-    <section id="stage" aria-label="Video game chat">
+    <section id="stage" aria-label="Chat">
       <section id="welcome">
-        <svg class="landscape" aria-hidden="true" viewBox="0 0 192 96">
-          <g stroke="none" shape-rendering="crispEdges">
-            <circle cx="139" cy="33" r="18" fill="#edbe70"/>
-            <path fill="#c2ded0" d="M8 74h8v-8h8v-8h8v-8h8v-8h8v8h8v8h8v8h64v-8h8v-8h8v-8h8v8h8v8h8v8h8v8h8v6H8z"/>
-            <path fill="#80b69e" d="M24 80v-8h16v-6h16v-6h14V34h-3V23h7v6h5v-6h7v11h-3v12h24V34h-3V23h7v6h5v-6h7v11h-3v26h12v6h14v6h20v8z"/>
-            <path fill="currentColor" d="M8 80h176v4H8zm49 4h78v4H57zm14-22h49v18H71zm4-23h4v10h-4zm36 0h4v10h-4zM93 6h3v40h-3z"/>
-            <path fill="#db794b" d="M96 6h22v4h-5v5h5v4H96z"/>
-            <path fill="#fafbf8" d="M86 80V69h4v-4h10v4h4v11z"/>
-            <path id="pine" fill="currentColor" d="M28 80v-7h-8v-5h4v-6h3v-6h6v6h3v6h4v5h-8v7z"/>
-            <use href="#pine" x="20" y="-5"/><use href="#pine" x="118" y="-4"/><use href="#pine" x="134"/>
-          </g>
+        <svg class="landscape" aria-hidden="true" viewBox="0 0 188 99">
+          <circle cx="121" cy="31" r="15" fill="#eac27a" stroke="none"/>
+          <path d="M1 74 35 49l10 3 33-35 18 17 8 3 14 17 18-12 18 19 9-2 24 15" fill="#edf4ec"/>
+          <path d="M10 74 36 54l10 4 32-34 15 15 9 3 15 18 20-12 16 18 9-2 16 10
+            M19 74 37 60l9 4 32-33 11 12 11 4 16 19 21-12 15 17 10-2 9 5
+            M28 74l10-8 9 4 31-32 9 10 10 4 17 20 23-12 14 15
+            M38 75l3-2 10 3 27-31 6 8 11 4 16 20 25-11 9 10
+            M58 76l20-24 4 6 10 4 14 16 29-5 4 4
+            M65 77l12-17 4 4 9 3 10 12M72 77l5-10 3 3 8 2 6 7M78 78l2-3 7 4"/>
+          <path d="M13 80q35-3 62 1t71-1l28-1M34 85q25-1 43 1t75-2M63 90q34 4 63 0" opacity=".7"/>
+          <path d="M23 32q5-1 8 3 2-6 9-7m-1-7q4-1 6 2 2-4 6-4"/>
         </svg>
-        <h1>What are you playing?</h1>
-        <p id="intro">Ask about crafting, survival or farming and see the guide behind each answer.</p>
+        <h1>How can I help?</h1>
+        <p id="intro">Ask a question or explore your documents.</p>
       </section>
       <div id="thread" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
       <div id="composeArea">
         <div id="error" class="error" role="alert" hidden></div>
         <form id="composer">
           <label class="sr" for="question">Your question</label>
-          <textarea rows="2" id="question" maxlength="2000" placeholder="Ask about a game, item or quest…" aria-describedby="privacy" required></textarea>
+          <textarea rows="2" id="question" maxlength="2000" placeholder="Ask anything…" aria-describedby="privacy" required></textarea>
           <div class="tools">
-            <label class="select">
-              <svg><use id="sourceIcon" href="#s-books"/></svg>
-              <select id="source" aria-label="Search source">
-                <option value="local">Local guides</option>
-                <option value="web">Bedrock add-ons</option>
-              </select>
-              <svg><use href="#s-down"/></svg>
-            </label>
-            <label class="select" id="rankField" hidden>
-              <span id="rankHelp" class="sr"></span>
-              <svg aria-hidden="true"><use href="#s-rank"/></svg>
-              <select id="ranking" aria-label="Search ranking" aria-describedby="rankHelp"></select>
-              <svg aria-hidden="true"><use href="#s-down"/></svg>
-            </label>
-            <button type="button" class="icon" id="attach" title="Upload a game guide" aria-label="Add a game guide"><svg><use href="#s-paperclip"/></svg></button>
+            <div id="modes" role="radiogroup" aria-label="What should Atlas answer from?">
+              <button type="button" role="radio" data-mode="general" title="Talk with Gemini"><svg><use href="#s-chat"/></svg><span>Chat</span></button>
+              <button type="button" role="radio" data-mode="local" title="Answer from your files with sources"><svg><use href="#s-books"/></svg><span>My files</span></button>
+              <button type="button" role="radio" data-mode="web" title="Answer from the LangChain guides"><svg><use href="#s-web"/></svg><span>LangChain</span></button>
+            </div>
+            <button type="button" class="icon" id="attach" title="Open library to upload documents" aria-label="Add documents to library"><svg><use href="#s-paperclip"/></svg></button>
             <span id="hint">Shift + Enter for a new line</span>
-            <button class="primary icon" type="submit" id="send" title="Send question (Enter)" aria-label="Send question" disabled><svg><use href="#s-send"/></svg></button>
+            <button class="primary icon" type="submit" id="send" data-icon="send" title="Send question (Enter)" aria-label="Send question" disabled><svg><use href="#s-send"/></svg></button>
           </div>
         </form>
         <div id="suggestions" role="group" aria-label="Suggested questions"></div>
@@ -149,12 +148,12 @@
       <h2 id="memoryTitle">Memory</h2>
       <button class="icon" data-close aria-label="Close memory"><svg><use href="#s-close"/></svg></button>
     </div>
-    <p id="memoryInfo">Atlas uses matching notes to search the same source in future chats. Notes stay on this device. Delete a note to stop using it.</p>
+    <p id="memoryInfo">Only Advanced and Neural search use matching notes from the selected source. Notes stay on this device. Delete a note to stop using it.</p>
     <form id="memoryForm">
       <label for="noteScope">Use in</label>
       <select id="noteScope">
-        <option value="local">Local guides</option>
-        <option value="web">Bedrock add-ons</option>
+        <option value="local">My files</option>
+        <option value="web">LangChain</option>
       </select>
       <label for="note">New note</label>
       <textarea id="note" maxlength="400" rows="3" required aria-describedby="memoryInfo" placeholder="Add context you want Atlas to remember…"></textarea>
@@ -175,20 +174,46 @@
   </dialog>
   <dialog id="library" aria-labelledby="libraryTitle">
     <div class="dialog-head">
-      <h2 id="libraryTitle">Local guides</h2>
+      <h2 id="libraryTitle">My files</h2>
       <button class="icon" data-close aria-label="Close library"><svg><use href="#s-close"/></svg></button>
     </div>
-    <p>For a new game, include “Game guide” and its title in the text. Files stay on this device. If Gemini is configured, it may receive your question and relevant excerpts. Only add files you have permission to use.</p>
+    <p>Files stay on this device. Gemini may receive your question and relevant excerpts only when selected for document answers. Add files you have permission to use.</p>
     <button id="dropzone">
       <svg><use href="#s-upload"/></svg>
       <strong>Choose a file or drop it here</strong>
-      <small>PDF, DOCX, TXT or MD · Up to 5 MiB and 200,000 characters per file</small>
+      <small>PDF, DOCX, TXT, MD, HTML, JSON (FAQ, glossary, records) or CSV · Up to 5 MiB and 200,000 characters per file</small>
     </button>
-    <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden>
+    <input type="file" id="file" accept=".pdf,.docx,.txt,.md,.html,.htm,.json,.csv" hidden>
     <p id="libraryFeedback" role="status" hidden></p>
+    <p id="knowledgeStatus" role="status" hidden></p>
+    <label class="sr" for="filterDocuments">Filter by file or folder name</label>
+    <input id="filterDocuments" type="search" placeholder="Filter files and folders…" autocomplete="off">
     <h3 class="eyebrow" id="docHeading">Documents</h3>
     <div id="documents"></div>
-    <button class="primary" id="useLibrary">Ask about these games</button>
+    <details id="rankField" hidden>
+      <summary>Search settings</summary>
+      <label for="ranking">Search method</label>
+      <select id="ranking" aria-describedby="rankHelp"></select>
+      <p id="rankHelp"></p>
+    </details>
+    <button class="primary" id="useLibrary">Ask about my files</button>
+  </dialog>
+  <dialog id="pc" aria-labelledby="pcTitle">
+    <div class="dialog-head">
+      <h2 id="pcTitle">Ask this PC</h2>
+      <button class="icon" data-close aria-label="Close PC search"><svg><use href="#s-close"/></svg></button>
+    </div>
+    <p id="pcStatus" role="status"></p>
+    <p id="pcInfo">Search the contents of supported documents on your drives. Questions and answers stay local. This conversation clears when you close the panel.</p>
+    <div id="pcAnswers" role="log" aria-live="polite"></div>
+    <form id="pcForm" hidden>
+      <label class="sr" for="pcQuestion">Ask this PC</label>
+      <textarea id="pcQuestion" maxlength="2000" rows="2" placeholder="Ask about your documents…" required></textarea>
+      <div class="actions">
+        <small>Local search · Read only</small>
+        <button class="primary" id="pcAsk">Ask this PC</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="viewer" aria-labelledby="fileTitle">
     <div class="dialog-head">

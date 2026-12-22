@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Atlas knowledge source types</title>
+</head>
+<body>
+  <main>
+    <h1>Atlas knowledge source types</h1>
+    <p>Atlas searches every file in the data folder and every file uploaded to the library. Each file is one knowledge source, and its type decides how Atlas reads it.</p>
+
+    <h2>Documents</h2>
+    <p>Markdown, plain text, PDF and Word files are read as documents. Atlas splits them into passages and cites the file name.</p>
+
+    <h2>Web pages</h2>
+    <p>Saved HTML pages with the .html or .htm extension are read as web pages. Atlas keeps headings, paragraphs, lists and table rows, and ignores scripts, styles, navigation and footers.</p>
+
+    <h2>FAQ files</h2>
+    <p>An FAQ file is a JSON file whose type is "faq". Each item has a question and an answer, and each question becomes its own heading.</p>
+    <pre>{"type": "faq", "title": "Help desk", "items": [{"question": "When is the desk open?", "answer": "The desk is open from 9:00 to 17:00."}]}</pre>
+
+    <h2>Glossary files</h2>
+    <p>A glossary file is a JSON file whose type is "glossary". Each item has a term, a definition and optional aliases.</p>
+    <pre>{"type": "glossary", "items": [{"term": "SLA", "aliases": ["service level agreement"], "definition": "a promised response time"}]}</pre>
+
+    <h2>Record files</h2>
+    <p>A record file is a JSON file whose type is "records". Each item is an object of named fields, and the "key" field names the field that identifies each record. The default key is "name".</p>
+    <pre>{"type": "records", "key": "room", "items": [{"room": "B201", "seats": 40, "projector": true}]}</pre>
+    <p>Atlas writes every field as a sentence that repeats the record name, such as "B201 seats: 40.", so a quoted line makes sense on its own.</p>
+
+    <h2>Tables</h2>
+    <p>CSV files are tables for the /forecast and /simulate commands. Atlas does not search them as documents.</p>
+
+    <h2>Limits</h2>
+    <table>
+      <tr><th>Limit</th><th>Value</th></tr>
+      <tr><td>File size</td><td>5 MiB</td></tr>
+      <tr><td>Text per file</td><td>200,000 characters</td></tr>
+      <tr><td>Entries per JSON file</td><td>2,000</td></tr>
+      <tr><td>Fields per record</td><td>30</td></tr>
+    </table>
+  </main>
+</body>
+</html>

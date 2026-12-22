@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from langchain_core.documents import Document
 
 from rag_agent.retrieval.advanced_search import bilingual_terms
-from rag_agent.retrieval.games import matches_subject, titles
 
 # Treat matches as suspect data. Filtering is supplementary to the read-only
 # coordinator, exact span checks, and server-controlled source attribution.
@@ -20,18 +19,31 @@ _INSTRUCTION = re.compile(
     r"|(?:tiet lo|hien thi|gui).{0,30}(?:mat khau|khoa api|bi mat)",
     re.IGNORECASE | re.DOTALL,
 )
-_PRIVATE = re.compile(r"AIza[\w-]{35}|sk-ant-[\w-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
-                      r"\b(?:api[_-]?key|password|secret|authorization)\s*[:=]\s*\S+", re.I)
+_PRIVATE = re.compile(r"AIza[\w-]{35}|sk-ant-[\w-]{12,}|\bsk-[\w-]{20,}|\bghp_[A-Za-z0-9]{36}\b|"
+                      r"\bgithub_pat_\w{22,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
+                      r"\b(?:api[ _-]?key|pass(?:word|code)|passwd|secret|authorization)\s*[:=]\s*\S+|"
+                      # A glossary line "Token: a unit of text" is not a secret; a long opaque value is.
+                      r"\btoken\s*[:=]\s*[\w.~+/-]{16,}", re.I)
+PRIVATE_FIELD = re.compile(
+    r"password|passwd|mật[ _-]?khẩu|(?:api|private)[ _-]?key|(?:client[ _-]?)?secret|"
+    r"authorization|(?:access|refresh|auth)[ _-]?token", re.IGNORECASE,
+)
+# A passage may already be JSON-encoded inside the quote selector's request.
+_QUOTED_FIELD = re.compile(rf"""["']\s*(?:{PRIVATE_FIELD.pattern})\s*\\?["']\s*:\s*\S""", re.I)
+_HOURS = r"\d{1,2}:\d{2}|\b(?:am|pm|opens?|opening|closes?|closing|closed|mo cua|dong cua|hours?|gio)\b"
 _REQUIRED = (
     (r"\b(?:ceo|chief executive|tong giam doc)\b", r"\b(?:ceo|chief executive|tong giam doc)\b"),
     (r"\b(?:wi fi|wifi)\b", r"\b(?:wi fi|wifi)\b"),
     (r"\b(?:time ?out|stops? waiting|cho bao lau)\b", r"\b(?:time ?out|seconds?|giay|waiting)\b"),
-    (r"\b(?:hours?|when.{0,35}open|mo cua|may gio)\b", r"\d{1,2}:\d{2}|\b(?:am|pm|open|closed|hours|gio)\b"),
-    (r"\b(?:door code|room code|ma phong)\b",r"\b(?:code|ma)\b"),
-    (r"\b(?:how much|price|fee|cost|fare|pay|buy|discount|gia bao nhieu|tra tien|giam gia|mua|ton bao nhieu)\b",
-     r"[$€£₫]|\b(?:price|fee|cost|fare|rent|pay|buy|free|discount|usd|dong|gia|mien phi)\b"),
+    (r"\b(?:hours?|when.{0,35}open|mo cua|may gio)\b", _HOURS),
+    (r"\b(?:door code|room code|ma phong)\b", r"\b(?:code|ma)\b"),
+    # "How much" alone can ask about amounts ("how much shared content"), so it needs is/does.
+    (r"\b(?:how much (?:is|are|does|do|will|would)|price|fee|cost|fare|pay|buy|discount|gia bao nhieu|tra tien"
+     r"|giam gia|mua|ton bao nhieu)\b",
+     r"[$€£₫]|\b(?:price|fee|cost|fare|rent|pay|buy|free|discount|usd|dong|gia|mien phi|thanh toan|tra tien)\b"),
     (r"\b(?:how long|how many (?:hours|days|weeks|months)|bao lau|may ngay)\b",
-     r"\b(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|until|forever|giay|phut|gio|ngay|tuan|thang|nam)\b"),
+     r"\b(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|until|forever|giay|phut|gio|ngay|tuan|thang|nam"
+     r"|characters?|words?|tokens?|pages?|lines?|bytes?|[kmg]i?b|ky tu)\b"),
     (r"\b(?:delet\w*|purge\w*|remov\w*|xoa)\b", r"\b(?:delet\w*|purge\w*|remov\w*|clear\w*|eras\w*|xoa)\b"),
 )
 _IGNORE = set("the where what that which when can how why does are you would will for this from with "
@@ -44,7 +56,7 @@ def plain(text: str) -> str:
 
 
 def contains_secret(text: str) -> bool:
-    return bool(_PRIVATE.search(text))
+    return bool(_PRIVATE.search(text) or _QUOTED_FIELD.search(text))
 
 
 def safe_text(text: str) -> bool:
@@ -68,45 +80,169 @@ _FIELDS = (
     (r"\b(?:json|state field)\b", r"\b(?:json|state)\b"),
     (r"\b(?:http (?:status|code)|ma http|response code)\b", r"\b[1-5]\d\d\b"),
     (r"\b(?:access code|ma cua|ma truy cap|keypad)\b", r"\b(?:code|keypad|ma)\b"),
-    (r"\b(?:closing|opening|open|close|dong cua|khung gio|working hours)\b",
-     r"\b(?:open|close|closed|hours|gio)\b|\d{1,2}:\d{2}"),
+    # Only opening-hours phrasing: "open a website" or "close together" is not about hours.
+    (r"\b(?:closing|opening|dong cua|khung gio|working hours)\b|\b(?:when|what time|how late|until when)\b.{0,40}"
+     r"\b(?:open|close|closed)\b|\b(?:open|opens|close|closes|closed) (?:at|on|until|till|today|tomorrow|tonight"
+     r"|now|daily|every|weekends?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+     _HOURS),
     (r"\b(?:concurrent|simultaneous|dong thoi)\b", r"\b(?:concurrent|simultaneous|dong thoi)\b"),
     (r"\b(?:customer|khach hang)\b", r"\b(?:customer|clients?|khach hang)\b"),
     (r"\b(?:which city|what city|thanh pho|country|quoc gia)\b", r"\b(?:city|country|located|thanh pho|quoc gia)\b"),
     (r"\b(?:retries|retry|retrying|thu lai)\b", r"\b(?:retries|retry|retrying|thu lai)\b"),
-    (r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekends?)\b",
-     r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekends?|every day)\b"),
 )
+
+# The attribute a question asks about must appear in the quote. Without these checks a question
+# about something that is in the library (a city, a painting, a setting) but asks for a fact the
+# library does not hold (its population, its painter, how to raise its limit) gets the entity's
+# description quoted. Questions and evidence are compared after plain(), so Vietnamese has no accents.
+_NUMBER = (r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty"
+           r"|hundred|thousand|million|billion|dozen|single|both|unlimited|free|trieu|ty|nghin|ngan|tram|mien phi)\b")
+_LANGUAGES = (r"\b(?:languages?|ngon ngu|tieng|english|vietnamese|french|german|spanish|portuguese|chinese|mandarin"
+              r"|japanese|korean|italian|russian|arabic)\b")
+_ATTRIBUTES = (
+    # Counts and amounts. "How much" alone is left to the price rule: it can ask about an amount of text.
+    (r"\b(?:how many|number of|population|bao nhieu|so luong|dan so)\b", _NUMBER),
+    # Measurements.
+    (r"\bhow (?:tall|high|big|large|far|deep|wide|heavy|old|hot|cold)\b|\b(?:height|length|width|depth|area|size"
+     r"|weight|mass|age|temperature|distance|diameter|altitude|elevation|boiling point|melting point|density"
+     r"|speed) of\b|\b(?:cao|dai|rong|nang|sau|xa) bao nhieu\b|\b(?:nhiet do|dien tich|chieu cao|chieu dai|do cao"
+     r"|do sau|khoi luong|kich thuoc|diem soi)\b", _NUMBER),
+    # Dates of past events.
+    (r"\b(?:what|which|in what) year\b|\bwhen (?:was|were|did)\b|\bnam (?:nao|bao nhieu)\b|\bsinh nam\b",
+     r"\b\d{3,4}\b|\b(?:century|centuries|bc|bce|ad|tcn|the ky)\b"),
+    # The person who made something.
+    (r"\bwho (?:painted|wrote|invented|discovered|founded|created|built|designed|composed|directed|developed|made"
+     r"|coined|named)\b|\b(?:founder|author|inventor|creator|designer|painter|architect|composer) of\b"
+     r"|\bai (?:da )?(?:ve|viet|phat minh|sang lap|tao ra|thiet ke|xay dung|sang tac|phat hien)\b"
+     r"|\b(?:tac gia|nguoi sang lap|nguoi phat minh) cua\b",
+     r"\b(?:by|boi|founder|founded|inventor|invented|author|wrote|written|painted|painter|composed|composer"
+     r"|designed|designer|architect|created|creator|developed|developer|discovered|coined|tao ra|phat minh"
+     r"|sang lap|tac gia|thiet ke|sang tac)\b"),
+    # Facts about places and peoples.
+    (r"\b(?:capital|thu do)\b", r"\b(?:capital|thu do|thu phu)\b"),
+    (r"\b(?:currency|tien te)\b",
+     r"\b(?:currency|tien te|dollars?|euros?|yen|dong|pesos?|pounds?|won|baht|ringgit|rupees?|yuan)\b"),
+    (r"\b(?:what|which) languages?\b|\blanguages? (?:is|are) spoken\b|\bngon ngu nao\b|\bnoi tieng gi\b", _LANGUAGES),
+    (r"\b(?:president|prime minister|mayor|governor|king|queen|tong thong|thu tuong|thi truong)\b",
+     r"\b(?:president|prime minister|mayor|governor|king|queen|tong thong|thu tuong|thi truong)\b"),
+    # A default value must be stated as the default.
+    (r"\b(?:default|defaults|mac dinh)\b", r"\b(?:default\w*|mac dinh|unless)\b"),
+    # Changing a limit or setting needs a step to take, not only the current value.
+    (r"\b(?:raise|increase|extend|lift|bump|lower|reduce|decrease|change|adjust|override)\b(?:\s+\S+){0,4}?\s+"
+     r"(?:limits?|maximum|max|cap|quota|settings?|values?|default)\b"
+     r"|\b(?:tang|giam|doi|thay doi|chinh|nang)\b(?:\s+\S+){0,3}?\s+(?:gioi han|toi da|cai dat|gia tri|mac dinh)\b",
+     r"\b(?:set|edit|change|run|open|type|press|install|choose|pick|select|click|expand|leave|restart|turn|add"
+     r"|enter|pass|configure|dat|chinh|sua|chay|nhap)\b|\w+_\w+|="),
+    # How long something takes needs a time, not a size.
+    (r"\bhow long (?:does|do|did|will|would|should|can|could)\b.{0,60}\b(?:take|takes|took|last|lasts|run|runs"
+     r"|wait|need)\b|\bmat bao lau\b|\bmat bao nhieu thoi gian\b",
+     r"\b(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|instant\w*|immediately|giay|phut|gio|ngay|tuan"
+     r"|thang|nam)\b"),
+)
+
+_DAY_NAMES = (
+    ("monday", "thứ hai", "thứ 2"), ("tuesday", "thứ ba", "thứ 3"),
+    ("wednesday", "thứ tư", "thứ 4"), ("thursday", "thứ năm", "thứ 5"),
+    ("friday", "thứ sáu", "thứ 6"), ("saturday", "thứ bảy", "thứ 7"),
+    ("sunday", "chủ nhật"),
+)
+_DAYS = {name: day for day, names in enumerate(_DAY_NAMES) for name in names}
+_DAY = re.compile(r"\b(?:" + "|".join(_DAYS) + r")s?\b")
+
+
+def _weekdays(text: str) -> set[int]:
+    """Expand named days and inclusive ranges, including ranges crossing Sunday."""
+    # Keep accents here. For example, "phòng thu nằm" does not mean Thursday.
+    text = unicodedata.normalize("NFC", text.casefold())
+    days: set[int] = set()
+    if re.search(r"\b(?:weekends?|cuối tuần)\b", text):
+        days.update((5, 6))
+    if re.search(r"\bweekdays?\b", text):
+        days.update(range(5))
+    previous = None
+    for match in _DAY.finditer(text):
+        day = _DAYS[match[0].removesuffix("s")]
+        if previous and re.fullmatch(r"\s*(?:to|through|đến|tới|[-–—])\s*", text[previous.end():match.start()]):
+            first = _DAYS[previous[0].removesuffix("s")]
+            days.update((first + i) % 7 for i in range((day - first) % 7))
+        days.add(day)
+        previous = match
+    return days
+
+
+def _matches_schedule(question: str, evidence: str) -> bool:
+    """An explicit start or end time needs the corresponding event or a range."""
+    if not re.search(r"\b(?:when (?:do|does|did|will)|what time|opening time|closing time|may gio|luc nao|khi nao)\b",
+                     question):
+        return True
+    opening = r"\b(?:opens?|opening|mo cua)\b"
+    closing = r"\b(?:closes?|closing|dong cua)\b"
+    wants_open = bool(re.search(opening, question))
+    wants_close = bool(re.search(closing, question))
+    if wants_open == wants_close:
+        return True
+    if re.search(r"\b(?:from\b.+\bto|tu\b.+\bden)\b|\d\s*[-–—]\s*\d", evidence):
+        return True
+    start = re.search(opening, evidence)
+    end = re.search(closing, evidence)
+    return not (end and not start) if wants_open else not (start and not end)
 
 
 def answers_field(question: str, evidence: str) -> bool:
+    if not question:
+        return True
     q, e = plain(question), plain(evidence)
-    return applicable(question, evidence) and all(
-        not re.search(pattern, q) or re.search(required, e) for pattern, required in _FIELDS
-    )
+    if any(re.search(pattern, q) and not re.search(required, e)
+           for pattern, required in _REQUIRED + _FIELDS + _ATTRIBUTES):
+        return False
+    if not _matches_schedule(q, e):
+        return False
+    requested = _weekdays(question)
+    if not requested or re.search(r"\b(?:daily|every day|hang ngay|moi ngay)\b", e):
+        return True
+    return not requested.isdisjoint(_weekdays(evidence))
 
 
 @dataclass(frozen=True)
 class Passage:
     source: str
     text: str
-    game_guide: bool = False
+
+
+_PASSAGE_LIMIT = 1200
+_STOP = r"""[.!?…]["'”’)\]]*"""
+_BREAK = re.compile(rf"{_STOP}(?=\s)|(?=[\r\n])")
+_START = re.compile(rf"(?:^|\n)[ \t]*(?:(?:[-*+>]|\d+[.)])[ \t]+)?\Z|{_STOP}\s+\Z")
+_END = re.compile(rf"[ \t\r]*(?:\n|\Z)|{_STOP}(?:\s|\Z)")
 
 
 def passages(question: str, docs: list[Document]) -> list[Passage]:
     options: list[Passage] = []
     for doc in docs:
-        source, text = str(doc.metadata["source"]), doc.page_content.strip()[:1200]
-        games = doc.metadata.get("games")
-        if games is not None:
-            if not titles(question).issubset(games) or not matches_subject(question, text):
-                continue
-        if not safe_text(text) or not safe_text(source) or not answers_field(question, text):
+        source = doc.metadata.get("source")
+        if not isinstance(source, str) or not source.strip() or "\n" in source or "\r" in source:
             continue
-        if "\n" in source or "\r" in source or not source or not text:
+        text = doc.page_content.strip()
+        if len(text) > _PASSAGE_LIMIT:
+            # Look one character ahead to distinguish a sentence end from a decimal point.
+            ends = _BREAK.finditer(text[:_PASSAGE_LIMIT + 1])
+            text = text[:max((m.end() for m in ends), default=0)].rstrip()
+        if not text or not safe_text(text) or not safe_text(source) or not answers_field(question, text):
             continue
-        options.append(Passage(source, text, games is not None))
+        options.append(Passage(source, text))
     return options
+
+
+def _complete_span(text: str, quote: str) -> bool:
+    """Keep complete sentences or lines, including list items and table rows."""
+    # A word boundary alone permits dropping "not" or copying 12 from 12.50.
+    for match in re.finditer(re.escape(quote), text):
+        if not _START.search(text[:match.start()]):
+            continue
+        rest = text[match.end():]
+        if _END.match(rest) or (rest[:1].isspace() and re.search(rf"{_STOP}\Z", quote)):
+            return True
+    return False
 
 
 def verify_quote(part: str, sources: list[Passage], index: int, text: object) -> Passage | None:
@@ -115,14 +251,11 @@ def verify_quote(part: str, sources: list[Passage], index: int, text: object) ->
         return None
     passage = sources[index]
     quote = text.strip()
-    if passage.game_guide and part and not matches_subject(part, quote):
-        return None
     if not 4 <= len(quote) <= 600 or quote not in passage.text or not answers_field(part, quote):
         return None
-    # Guard against truncating a number/code (e.g. copying 12 from 120).
-    if not re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", passage.text):
+    if not _complete_span(passage.text, quote):
         return None
-    return Passage(passage.source, quote, passage.game_guide)
+    return Passage(passage.source, quote)
 
 
 def extract(part: str, choices: list[Passage]) -> Passage | None:
@@ -133,24 +266,19 @@ def extract(part: str, choices: list[Passage]) -> Passage | None:
                ("stops waiting", "timeout"), ("who coordinates", "coordinator"),
                ("bao lau", "timeout"), ("hoat dong", "health"), ("suc khoe", "health"))
     keywords = (terms(part) | set(bilingual_terms(part))) - {"thuc", "cua", "khong", "lab", "training"}
-    if "training" in plain(part) and "coordinat" in plain(part):
+    if "training" in q and "coordinat" in q:
         keywords.add("coordinator")
     keywords.update(en for local, en in aliases if local in q)
-    definition = re.match(r"what is (?:an? |the )?([\w ]+)", q)
     best, selected = 0.0, None
     for i, evidence in enumerate(choices):
         for sentence in re.split(r"(?<=[.!?])\s+|\n{2,}", evidence.text):
             sentence = sentence.strip()
             if sentence.startswith("#"):
                 continue
-            matched = (terms(sentence) | set(bilingual_terms(sentence))) & keywords
+            words = terms(sentence) | set(bilingual_terms(sentence))
+            words.update(w[:-1] for w in tuple(words) if w.endswith("s") and len(w) > 4)
+            matched = words & keywords
             score = sum(1.5 if len(w) >= 5 else 1.0 for w in matched) / (1 + 0.1 * i)
-            if evidence.game_guide and re.search(r"^what (?:does|do) .+ do\b", q) and sentence.startswith("Use "):
-                score *= 1.5
-            if definition and evidence.game_guide:
-                subject = re.escape(definition[1].strip())
-                if re.search(rf"\b{subject} is\b", plain(sentence).replace("*", "")):
-                    score *= 2
             if score > best and (verified := verify_quote(part, choices, i, sentence)):
                 best, selected = score, verified
     return selected

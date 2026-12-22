@@ -16,33 +16,29 @@ logger = logging.getLogger(__name__)
 
 
 def load_local_docs(directory: Path) -> list[Document]:
-    """Read each .md file and preserve its source in metadata."""
-    docs: list[Document] = []
-    for path in sorted(directory.glob("*.md")):
-        if not path.is_file():
-            continue
-        content = path.read_text(encoding="utf-8")
-        if content.strip():
-            docs.append(Document(page_content=content, metadata={"source": path.name}))
+    """Read every searchable source type in a folder and keep its name and type."""
+    from rag_agent.retrieval.library import Library
+
+    docs = Library.read_folder(directory)
     if not docs:
-        raise ValueError(f"No non-empty Markdown files found in {directory}.")
+        raise ValueError(f"No readable documents found in {directory}.")
     return docs
 
 
 def _article_text(markdown: str) -> str:
-    """Remove author metadata and code blocks from the Bedrock tutorials."""
+    """Strip front matter and the repeated documentation index."""
     text = markdown.replace("\r\n", "\n")
     text = re.sub(r"\A---\n.*?\n---\n+", "", text, flags=re.DOTALL)
-    return re.sub(r"^```.*?^```[ \t]*$", "", text, flags=re.MULTILINE | re.DOTALL)
+    return re.sub(r"\A> ## Documentation Index\n(?:>[^\n]*\n)+\n*", "", text)
 
 
 def load_web_docs() -> list[Document]:
-    """Fetch only the configured Minecraft Bedrock creator guides."""
+    """Fetch only the configured public LangChain guides."""
     docs: list[Document] = []
     for path in DOC_PATHS:
         source = f"{DOCS_BASE.rstrip('/')}/{path.lstrip('/')}"
         try:
-            response = requests.get(source, timeout=10, allow_redirects=False)
+            response = requests.get(source + ".md", timeout=10, allow_redirects=False)
             response.raise_for_status()
             if response.is_redirect:
                 continue
@@ -73,8 +69,28 @@ def split_docs(docs: list[Document]) -> list[Document]:
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
     )
-    # Each chunk inherits its parent document's source for later citations.
-    return splitter.split_documents(docs)
+    sections = []
+    for doc in docs:
+        # Never let overlap put two training entries in the same passage.
+        if doc.metadata.get("kind") in {"FAQ", "Glossary", "Records"}:
+            preamble, *entries = re.split(r"(?m)^## ", doc.page_content)
+            if preamble.strip():
+                sections.append(Document(page_content=preamble.strip(), metadata=doc.metadata))
+            for entry in entries:
+                heading = entry.partition("\n")[0].strip()
+                key = f"{doc.metadata.get('source')}#{heading}"
+                sections.append(Document(page_content="## " + entry, metadata={**doc.metadata, "entry": key}))
+            continue
+        # Keep bilingual descriptions together without embedding their URLs.
+        if (str(doc.metadata.get("source", "")).startswith("Knowledge/")
+                and re.match(r"^# .+ · Wikidata \(CC0\)\n", doc.page_content)):
+            parts = re.split(r"(?m)^## https://www\.wikidata\.org/wiki/Q\d+$", doc.page_content)
+            if len(parts) > 1:
+                sections.extend(Document(page_content=part.strip(), metadata=doc.metadata)
+                                for part in parts[1:] if part.strip())
+                continue
+        sections.append(doc)
+    return splitter.split_documents(sections)
 
 
 def build_vector_store(

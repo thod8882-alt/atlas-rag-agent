@@ -1,0 +1,74 @@
+{
+  "Retrieval-augmented generation": [
+    "Kỹ thuật nào cho mô hình ngôn ngữ tìm tài liệu liên quan trước khi sinh câu trả lời?",
+    "Cách kết hợp bước truy xuất văn bản bên ngoài với mô hình sinh để giảm bịa đặt?",
+    "What approach lets a language model fetch relevant documents first, then generate answers grounded in them?",
+    "How can an LLM answer using an external document store instead of relying only on training data?"
+  ],
+  "Chunk": [
+    "Đoạn văn bản nhỏ được tách ra từ tài liệu dài để lập chỉ mục gọi là gì?",
+    "Mỗi phần tài liệu được chia nhỏ để nhúng và truy xuất riêng lẻ là gì?",
+    "What is the small segment of a long document that gets indexed and retrieved as one unit?",
+    "What do you call each piece of text produced when splitting documents before embedding them?"
+  ],
+  "Chunk overlap": [
+    "Vì sao nên để các đoạn liền kề chia sẻ một phần nội dung ở ranh giới?",
+    "Số token lặp lại giữa hai đoạn cắt liên tiếp giúp giữ ngữ cảnh thế nào?",
+    "Why repeat some tokens at the end of one text segment at the start of the next?",
+    "What setting controls how much shared content consecutive document pieces have to avoid splitting context?"
+  ],
+  "TF-IDF": [
+    "Cách tính trọng số từ dựa trên tần suất trong tài liệu và độ hiếm trong toàn bộ kho?",
+    "Trọng số cổ điển nào nhân số lần từ xuất hiện với độ hiếm của từ trong kho?",
+    "Which classic weighting multiplies how often a term appears in a document by its corpus rarity?",
+    "How do you score words so frequent-everywhere terms count less, without length normalization or saturation?"
+  ],
+  "BM25": [
+    "Hàm xếp hạng từ khóa nào có bão hòa tần suất và chuẩn hóa theo độ dài tài liệu?",
+    "Thuật toán tìm kiếm thưa nào dùng tham số k1 và b để chấm điểm tài liệu?",
+    "Which probabilistic keyword ranking function saturates term frequency and normalizes by document length?",
+    "What lexical scoring formula uses parameters k1 and b to rank documents for a query?"
+  ],
+  "Embedding": [
+    "Vectơ số dày đặc biểu diễn ý nghĩa của một đoạn văn bản được gọi là gì?",
+    "Làm sao chuyển câu thành dãy số để các câu cùng nghĩa nằm gần nhau?",
+    "What is the dense numeric vector a model produces to represent the meaning of text?",
+    "How is text mapped into a vector space where semantically similar passages land close together?"
+  ],
+  "Cosine similarity": [
+    "Độ đo nào so sánh hai vectơ dựa trên góc giữa chúng, bỏ qua độ dài?",
+    "Tích vô hướng chia cho tích độ lớn hai vectơ dùng để đo gì?",
+    "Which measure compares two vectors by the angle between them, ignoring their magnitudes?",
+    "What do you get dividing the dot product of two vectors by their norms' product?"
+  ],
+  "Hybrid search": [
+    "Cách kết hợp tìm kiếm theo từ khóa với tìm kiếm vectơ ngữ nghĩa trong một truy vấn?",
+    "Làm sao trộn điểm từ chỉ mục thưa và chỉ mục dày để lấy kết quả tốt hơn?",
+    "How do you combine lexical keyword matching and dense vector retrieval results into one ranking?",
+    "What retrieval approach fuses sparse and semantic scores, for example with reciprocal rank fusion?"
+  ],
+  "Reranking": [
+    "Bước nào chấm điểm lại top ứng viên đã truy xuất bằng mô hình chính xác hơn?",
+    "Dùng cross-encoder đánh giá lại vài chục kết quả đầu tiên nhằm mục đích gì?",
+    "What second-stage step rescores an initial candidate list with a slower, more accurate model?",
+    "Why apply a cross-encoder to the top retrieved passages before passing them to the generator?"
+  ],
+  "Citation verification": [
+    "Làm sao kiểm tra mỗi nguồn được trích dẫn thật sự hỗ trợ câu trả lời đã sinh?",
+    "Bước nào xác nhận đoạn tài liệu được dẫn chứa đúng thông tin mà câu khẳng định?",
+    "How do you check that each referenced passage actually supports the claim attributed to it?",
+    "What step confirms an answer's source references are real and back up the stated facts?"
+  ],
+  "Query expansion": [
+    "Cách thêm từ đồng nghĩa hoặc thuật ngữ liên quan vào câu hỏi trước khi tìm kiếm?",
+    "Làm sao viết lại câu truy vấn ngắn thành nhiều biến thể để tăng độ phủ?",
+    "How can adding synonyms and related terms to a user's search improve recall?",
+    "What technique enriches a short query with extra keywords or reformulations before retrieval runs?"
+  ],
+  "Knowledge source": [
+    "Kho tài liệu, cơ sở dữ liệu hay trang web mà hệ thống lấy thông tin gọi là gì?",
+    "Nơi lưu trữ nội dung gốc mà trợ lý AI dựa vào để trả lời là gì?",
+    "What is the document collection or database an assistant draws facts from when answering?",
+    "Which underlying repository of manuals, wikis, or records supplies content for retrieval?"
+  ]
+}
