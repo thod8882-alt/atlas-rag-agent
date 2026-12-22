@@ -86,6 +86,33 @@ class ScoringTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 qa_check.load_set(path)
 
+    def test_compare_pairs_rows_by_id_and_sets_aside_exposed_ids(self):
+        def report(expected, declined, sha="s"):
+            rows = [{"id": f"p{i}", "answerable": True, "expected_answer": e, "right_source": e, "answered": True}
+                    for i, e in enumerate(expected)]
+            rows += [{"id": f"n{i}", "answerable": False, "declined": d} for i, d in enumerate(declined)]
+            return {"test_set_sha256": sha, "rows": rows}
+
+        first = report([1] * 10, [0] * 8)
+        second = report([1] * 10, [1] * 8)
+        second["rows"].reverse()   # pairing is by id, not by position
+        result = qa_check.compare_reports(first, second)
+        declined = result["metrics"]["declined"]
+        self.assertEqual((declined["questions"], declined["first"], declined["second"]), (8, 0.0, 1.0))
+        self.assertAlmostEqual(declined["mcnemar_p"], 2 / 2 ** 8, places=4)
+        self.assertEqual(declined["decision"], "better")
+        self.assertEqual(len(declined["only_second"]), 8)
+        self.assertEqual(result["metrics"]["expected_answer"]["mcnemar_p"], 1.0)
+        trimmed = qa_check.compare_reports(first, second, {"n0", "n1", "n2"})
+        self.assertEqual(trimmed["metrics"]["declined"]["questions"], 5)
+        with self.assertRaises(ValueError):
+            qa_check.compare_reports(first, report([1] * 10, [1] * 8, sha="other"))
+
+    def test_exposed_ids_file(self):
+        ids = qa_check.exposed_ids(qa_check.ROOT / "evals" / "test-v2-exposed.json")
+        self.assertEqual(len(ids), 26)
+        self.assertLessEqual(ids, {i["id"] for i in qa_check.load_set()})
+
     def test_shipped_set_is_valid_and_outside_library(self):
         items = qa_check.load_set()
         self.assertGreaterEqual(len(items), 60)

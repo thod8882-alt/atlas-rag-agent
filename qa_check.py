@@ -3,6 +3,7 @@
     .venv\\Scripts\\python.exe qa_check.py                     configured search method (EMBEDDING_MODEL)
     .venv\\Scripts\\python.exe qa_check.py --embedding local-bm25
     .venv\\Scripts\\python.exe qa_check.py --no-cross-encoder
+    .venv\\Scripts\\python.exe qa_check.py --compare A.json B.json --exclude evals/test-v2-exposed.json
 
 The set is TEST-ONLY: hand-written questions (paraphrases, typos, short queries, Vietnamese,
 multi-part, comparisons and unanswerable near misses) that no training, tuning or calibration
@@ -33,7 +34,7 @@ from unittest import mock
 
 from rag_agent.config import LOCAL_EMBEDDING_MODEL, ROOT
 from rag_agent.model_release import save_json
-from rag_agent.ranking.evaluation import abstained, faithful, latency, quotes, refused
+from rag_agent.ranking.evaluation import abstained, faithful, intervals, latency, quotes, refused
 
 TEST_SET = ROOT / "evals" / "test-v2.json"
 REPORT = ROOT / "output" / "qa" / "test-v2-report.json"
@@ -199,6 +200,15 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def question_intervals(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Wilson intervals per question. Multiple source alternatives need not share an entry."""
+    positives = [row for row in rows if row["answerable"]]
+    ordinary = [{k: row[k] for k in METRICS if k != "faithful"} for row in positives]
+    cited = [{"faithful": row["faithful"]} for row in positives if row["answered"]]
+    unsupported = [{"declined_unanswerable": row["declined"]} for row in rows if not row["answerable"]]
+    return {**intervals(ordinary), **intervals(cited), **intervals(unsupported)}
+
+
 def breakdown(rows: list[dict[str, Any]], field: str) -> dict[str, dict[str, Any]]:
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
@@ -207,6 +217,44 @@ def breakdown(rows: list[dict[str, Any]], field: str) -> dict[str, dict[str, Any
     return {label: {"questions": len(group), **{k: v for k, v in summarize(group).items()
                                                   if k not in ("p50_ms", "p95_ms")}}
             for label, group in sorted(groups.items())}
+
+
+PAIRED = (("expected_answer", True), ("right_source", True), ("answered", True), ("declined", False))
+
+
+def exposed_ids(path: Path) -> set[str]:
+    """IDs to set aside: a JSON list, or groups like {"name": {"ids": [...]}} (evals/test-v2-exposed.json)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    groups = data.values() if isinstance(data, dict) else [{"ids": data}]
+    ids = {i for g in groups if isinstance(g, dict) for i in g.get("ids", [])}
+    if not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError(f"{path} lists no question ids.")
+    return ids
+
+
+def compare_reports(first: dict[str, Any], second: dict[str, Any],
+                    exclude: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+    """Pair two reports by question id; no inference. stats.compare gives McNemar p and a paired interval."""
+    from rag_agent.ranking.stats import compare
+
+    if first.get("test_set_sha256") != second.get("test_set_sha256"):
+        raise ValueError("The two reports scored different test sets.")
+    a = {r["id"]: r for r in first["rows"] if r["id"] not in exclude}
+    b = {r["id"]: r for r in second["rows"] if r["id"] not in exclude}
+    shared = [i for i in a if i in b]
+    out: dict[str, Any] = {"questions": len(shared), "excluded": len(exclude), "metrics": {}}
+    for key, answerable in PAIRED:
+        ids = [i for i in shared if a[i]["answerable"] is answerable]
+        if not ids:
+            continue
+        x = [int(bool(a[i].get(key))) for i in ids]
+        y = [int(bool(b[i].get(key))) for i in ids]
+        out["metrics"][key] = {
+            "questions": len(ids), "first": round(sum(x) / len(ids), 4), "second": round(sum(y) / len(ids), 4),
+            **compare(x, y).as_dict(),
+            "only_first": [i for i, p, q in zip(ids, x, y) if p > q],
+            "only_second": [i for i, p, q in zip(ids, x, y) if q > p]}
+    return out
 
 
 def run(args: argparse.Namespace, stack: ExitStack) -> int:
@@ -279,7 +327,7 @@ def run(args: argparse.Namespace, stack: ExitStack) -> int:
         "selector": "local-llm" if args.local_llm else "extractive", "local_run": local_run,
         "method": method, "reranking": reranking.enabled(), "cross_encoder": cross_encoder.enabled(),
         "threshold": cross_encoder.threshold() if cross_encoder.enabled() else None,
-        "summary": summary, "by_category": breakdown(rows, "categories"),
+        "summary": summary, "intervals": question_intervals(rows), "by_category": breakdown(rows, "categories"),
         "by_split": breakdown([r for r in rows if r["answerable"]], "split"),
         "stale_labels": stale, "skipped_stale": skipped,
         "failures": [row for row in rows if not row["ok"]], "rows": rows,
@@ -305,7 +353,25 @@ def main(argv: list[str] | None = None) -> int:
     cross.add_argument("--calibration", type=Path, help="score a matching trial threshold without installing it")
     parser.add_argument("--seed", type=int, default=42, help="finetune.py split seed, for the split breakdown")
     parser.add_argument("--holdout", type=float, default=0.25, help="finetune.py held-out share")
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("FIRST", "SECOND"),
+                        help="pair two saved reports by id (McNemar, paired interval); runs nothing")
+    parser.add_argument("--exclude", type=Path, help="with --compare: ids to set aside, e.g. evals/test-v2-exposed.json")
     args = parser.parse_args(argv)
+
+    if args.compare:
+        try:
+            first, second = (json.loads(p.read_text(encoding="utf-8")) for p in args.compare)
+            result = compare_reports(first, second, exposed_ids(args.exclude) if args.exclude else set())
+        except (ValueError, OSError, KeyError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        print(f"{result['questions']} paired questions ({result['excluded']} ids set aside)")
+        for key, m in result["metrics"].items():
+            d = m["difference"]
+            print(f"  {key:<16} n={m['questions']:<3} {m['first']:.1%} -> {m['second']:.1%}  "
+                  f"diff {d['estimate']:+.3f} [{d['low']:+.3f}, {d['high']:+.3f}]  "
+                  f"McNemar p={m['mcnemar_p']}  {m['decision']}")
+        return 0
 
     from dotenv import load_dotenv
     from evaluate import offline_guard

@@ -177,6 +177,22 @@ def contrastive_loss(queries: NDArray[np.float64], candidates: NDArray[np.float6
     return loss, gradient
 
 
+def curvature_bound(queries: NDArray[np.float64], candidates: NDArray[np.float64],
+                    temperature: float, penalty: float) -> float:
+    """An upper bound L on the largest Hessian eigenvalue of contrastive_loss, so 1/L is a safe step.
+
+    Proof. Question i's scores are s_i = C @ change @ q_i / temperature, and the Hessian of
+    log-sum-exp is diag(p) - p p^T, whose eigenvalues lie in [0, 1/2]. For any direction D,
+        D^T H D <= (1/2) (1/n) sum_i |C D q_i|^2 / t^2 = |C D Q^T|_F^2 / (2 n t^2)
+                <= |C|_2^2 |D|_F^2 |Q|_2^2 / (2 n t^2),
+    using |A B|_F <= |A|_2 |B|_F twice. Ignored candidates only delete entries of p, which keeps
+    the same bound. The penalty adds 2 * penalty. This returns the bound without the factor 1/2,
+    a 2x safety margin (the value training has always used).
+    """
+    spread = np.linalg.norm(queries, 2) * np.linalg.norm(candidates, 2) / temperature
+    return float(2 * penalty + spread ** 2 / len(queries))
+
+
 def _coordinates(vectors: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
     """Represent short, wide batches in an orthonormal basis for their row space."""
     if len(vectors) >= vectors.shape[1]:
@@ -221,7 +237,7 @@ def train_adapter(queries: NDArray[np.float32], candidates: NDArray[np.float32],
     base_scores = q @ c.T
     q, query_basis = _coordinates(q)
     c, passage_basis = _coordinates(c)
-    curvature = 2 * penalty + (np.linalg.norm(q, 2) * np.linalg.norm(c, 2) / temperature) ** 2 / len(q)
+    curvature = curvature_bound(q, c, temperature, penalty)
     change = np.zeros((c.shape[1], q.shape[1]))
     previous = change
     losses: list[float] = []

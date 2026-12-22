@@ -30,10 +30,10 @@ from typing import Any
 from unittest import mock
 
 from rag_agent.config import (
-    BGE_MODEL, LOCAL_EMBEDDING_MODEL, LOCAL_LLM_DIR, MY_MODEL, RERANKER_DIR, ROOT, bge_ready, my_model_ready,
+    BGE_MODEL, LOCAL_EMBEDDING_MODEL, MY_MODEL, RERANKER_DIR, ROOT, bge_ready, my_model_ready,
 )
 from rag_agent.ranking.evaluation import (
-    abstained, candidate_model, contains_expected, faithful, latency, mean, quotes, refused, retrieval_scores,
+    abstained, candidate_model, contains_expected, faithful, intervals, latency, mean, quotes, refused, retrieval_scores,
 )
 from rag_agent.ranking.finetuning import Pair, build_pairs, gold_chunks, split_fingerprint, split_pairs
 from rag_agent.ranking.ranker import save_json
@@ -92,10 +92,11 @@ def offline_guard(*, local_llm: bool = False) -> list[Any]:
 
 def local_run_info(held_out: list[Pair], *, extra_questions: tuple[str, ...] = ()) -> dict[str, Any]:
     """Check the exact training files recorded for the local model before scoring it."""
-    from rag_agent.llm.local import read_splits, runtime_info
+    from rag_agent.llm.local import active_directory, read_splits, runtime_info
     from rag_agent.ranking.gemini_tuning import protected_answers
 
-    run = json.loads((LOCAL_LLM_DIR / "atlas-adapter.json").read_bytes())
+    model_dir = active_directory()
+    run = json.loads((model_dir / "atlas-adapter.json").read_bytes())
     directory = ROOT / "output" / "gemini-tuning"
     paths = directory / "train.jsonl", directory / "validation.jsonl"
     digest = hashlib.sha256(b"".join(p.read_bytes() for p in paths)).hexdigest()
@@ -113,8 +114,20 @@ def local_run_info(held_out: list[Pair], *, extra_questions: tuple[str, ...] = (
                     raise ValueError("A tuning passage contains a held-out answer. Rebuild the examples and retrain.")
     info = {key: run.get(key) for key in ("base", "base_revision", "best_epoch", "data_sha256")}
     if run.get("adapter_sha256"):
-        info["runtime"] = runtime_info(LOCAL_LLM_DIR)
+        info["runtime"] = runtime_info(model_dir)
     return info
+
+
+def pair_order(pairs: list[Pair], negatives: list[str]) -> str:
+    """Require the same questions, entries and row order before paired comparisons."""
+    order = [[(p.entry, p.query, p.answer) for p in pairs], negatives]
+    return hashlib.sha256(json.dumps(order, ensure_ascii=False).encode()).hexdigest()
+
+
+def entry_groups(pairs: list[Pair]) -> list[int]:
+    """Group paraphrases without copying filenames or library headings into the report."""
+    ids: dict[str, int] = {}
+    return [ids.setdefault(p.entry, len(ids)) for p in pairs]
 
 
 def score_retrieval(method: str, chunks: list[Any], pairs: list[Pair], *, index: Any = None) -> dict[str, Any]:
@@ -133,7 +146,10 @@ def score_retrieval(method: str, chunks: list[Any], pairs: list[Pair], *, index:
         times.append((time.perf_counter() - start) * 1000)
         order = [position.get(id(doc), -1) for doc, _ in ranked]
         rows.append(retrieval_scores(order, gold, K))
-    return {"questions": len(rows), **mean(rows), **latency(times)}
+    groups = entry_groups(pairs)
+    return {"questions": len(rows), **mean(rows), **latency(times),
+            "rows": rows, "entry_groups": groups, "order_sha256": pair_order(pairs, []),
+            "intervals": intervals(rows, clusters=groups)}
 
 
 def score_answers(method: str, docs: list[Any], chunks: list[Any], pairs: list[Pair],
@@ -188,7 +204,15 @@ def score_answers(method: str, docs: list[Any], chunks: list[Any], pairs: list[P
     # Faithfulness is a property of answers given, so it is measured over answered questions only.
     totals["faithful"] = round(sum(r["faithful"] for r in answered) / len(answered), 4) if answered else 0.0
     totals["unreadable"] = round(sum(r["unreadable"] for r in answered) / len(answered), 4) if answered else 0.0
+    groups = entry_groups(pairs)
+    conditional = {"faithful", "unreadable"}
+    estimates = intervals([{k: v for k, v in r.items() if k not in conditional} for r in rows], clusters=groups)
+    answer_groups = [group for group, row in zip(groups, rows, strict=True) if row["answered"]]
+    estimates.update(intervals([{k: r[k] for k in conditional} for r in answered], clusters=answer_groups))
+    estimates.update(intervals([{"abstained": value} for value in refusals]))
     return {"method": method, "questions": len(rows), **totals, **latency(times),
+            "order_sha256": pair_order(pairs, UNANSWERABLE), "entry_groups": groups,
+            "rows": rows, "refusals": refusals, "intervals": estimates,
             "unanswerable": len(UNANSWERABLE), "abstained": round(sum(refusals) / max(len(refusals), 1), 4),
             "errors": len(errors), "error_details": errors, "fallbacks": fallbacks,
             "failures": failures, "answered_unanswerable": wrong}

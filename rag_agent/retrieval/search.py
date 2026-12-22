@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from collections import Counter
 from functools import cached_property, lru_cache
 from math import hypot, log, sqrt
@@ -35,7 +36,9 @@ TRAINING_MODES = (LOCAL_EMBEDDING_MODEL, "local-hybrid", "local-semantic", "loca
 LOCAL_MODELS = (*TRAINING_MODES, BGE_MODEL, MY_MODEL)
 # Modes that rank by embedding similarity alone.
 DENSE_ONLY = {"local-semantic", BGE_MODEL, MY_MODEL}
-CACHE_VERSION = 1
+# 2: words are NFKC-normalized and casefolded, so cached sparse vectors from version 1 are stale.
+CACHE_VERSION = 2
+STEM_SUFFIXES = ("s", "ing")
 
 
 def rewrite_query(query: str) -> str:
@@ -50,9 +53,28 @@ def rewrite_query(query: str) -> str:
     return query
 
 
+def _normal(text: str) -> str:
+    """One canonical form for documents and questions alike.
+
+    Without it, text stored decomposed (NFD, common in files from macOS) never matches a typed
+    question: \\w+ splits "tiếng" at each combining accent. NFKC also folds compatibility forms
+    (full-width digits, ligatures) to their plain letters.
+    """
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFKC", text).casefold())
+
+
 def _words(text: str) -> list[str]:
     text = re.sub(r"\]\(https?://[^)\s]+\)", "]", text)
-    return [word for word in re.findall(r"\w+", text.casefold()) if word not in STOP_WORDS]
+    return [word for word in re.findall(r"\w+", _normal(text)) if word not in STOP_WORDS]
+
+
+def _stem(word: str, vocabulary: set[str] | dict[str, object]) -> str | None:
+    """The shorter indexed form of a plural or -ing word, as _fit merges them in documents."""
+    for suffix in STEM_SUFFIXES:
+        stem = word.removesuffix(suffix)
+        if word.endswith(suffix) and len(stem) >= 4 and stem in vocabulary:
+            return stem
+    return None
 
 
 def _unit(vector: dict[str, float]) -> dict[str, float]:
@@ -64,11 +86,7 @@ def _fit(texts: list[str]) -> tuple[dict[str, str], list[dict[str, float]]]:
     """Sparse TF-IDF with a separate unit of weight for each Markdown heading."""
     tokens = [_words(text) for text in texts]
     words = {word for row in tokens for word in row}
-    aliases = {
-        word: word.removesuffix(suffix) for word in words for suffix in ("s", "ing")
-        if word.endswith(suffix) and len(word.removesuffix(suffix)) >= 4
-        and word.removesuffix(suffix) in words
-    }
+    aliases = {word: stem for word in words if (stem := _stem(word, words)) is not None}
     counts = [Counter(aliases.get(w, w) for w in row) for row in tokens]
     df = Counter(w for row in counts for w in row)
     idf = {w: 1 + log((1 + len(texts)) / (1 + n)) for w, n in df.items()}
@@ -206,8 +224,17 @@ class LocalIndex(VectorStore):
             query = f"{query} {expand_query(query)}"
         return self.similarity_search(query, k=k), None
 
+    def _term(self, word: str) -> str:
+        """Map a word to its indexed form. Documents merge "limits" into "limit" only when both
+        occur; a question saying "limits" must still find a library that only says "limit"."""
+        if word in self.aliases:
+            return self.aliases[word]
+        if word in self.vocabulary:
+            return word
+        return _stem(word, self.vocabulary) or word
+
     def _terms(self, text: str) -> list[str]:
-        return [self.aliases.get(w, w) for w in _words(text)]
+        return [self._term(w) for w in _words(text)]
 
     @cached_property
     def bm25(self) -> BM25:
@@ -250,7 +277,7 @@ class LocalIndex(VectorStore):
 
     def _reference_scores(self, query: str, rewritten: str) -> list[tuple[float, int]]:
         """Preserve the original TF-IDF, semantic and fixed hybrid baselines."""
-        terms = {self.aliases.get(w, w) for w in _words(rewritten)} & self.vocabulary
+        terms = {self._term(w) for w in _words(rewritten)} & self.vocabulary
         identifiers = set(re.findall(r"\b[A-Z][a-z]+[A-Z]\w*", rewritten))
         if not terms and self.mode == LOCAL_EMBEDDING_MODEL:
             return []
@@ -261,24 +288,25 @@ class LocalIndex(VectorStore):
             semantic = self.dense @ self._query_encoder([query])[0]
         else:
             semantic = np.zeros(len(self.docs))
+        if self.mode in DENSE_ONLY:
+            # Similarity alone: one vectorized cut instead of a lexical pass over every chunk.
+            # Compare in float64, exactly as float(semantic[i]) >= min_similarity did.
+            keep = np.flatnonzero(np.asarray(semantic, dtype=np.float64) >= self.min_similarity)
+            return [(float(semantic[i]), int(i)) for i in keep]
         ranked: list[tuple[float, int]] = []
         for index, row in enumerate(self.vectors):
             common = terms.intersection(row)
             meaning = float(semantic[index])
-            lexical = sum(row[t] for t in common) / sqrt(len(terms) or 1)
-            if self.mode in DENSE_ONLY:
-                score = meaning
-                if meaning < self.min_similarity:
-                    continue
-            else:
-                if not common and meaning < 0.30:
-                    continue
-                score = lexical
-                if self.mode == "local-hybrid":
-                    score = 0.55 * lexical + 0.45 * meaning
-                score += 0.15 * len(common) / (len(terms) or 1)
-                if identifiers and any(name.casefold() in common for name in identifiers):
-                    score += 0.20
+            if not common and meaning < 0.30:
+                continue
+            # Sum in a fixed order: set order varies between runs, and float addition is not associative.
+            lexical = sum(row[t] for t in sorted(common)) / sqrt(len(terms) or 1)
+            score = lexical
+            if self.mode == "local-hybrid":
+                score = 0.55 * lexical + 0.45 * meaning
+            score += 0.15 * len(common) / (len(terms) or 1)
+            if identifiers and any(_normal(name) in common for name in identifiers):
+                score += 0.20
             ranked.append((score, index))
         return ranked
 
@@ -287,7 +315,9 @@ class LocalIndex(VectorStore):
         selected: list[tuple[Document, float]] = []
         seen: set[tuple[str, str]] = set()
         for score, index in ranked:
-            if score < ranked[0][0] * 0.40:
+            # Keep results within 40% of the best. The ratio only means that for a positive best:
+            # with a negative best, best * 0.40 > best and every result would be cut.
+            if ranked[0][0] > 0 and score < ranked[0][0] * 0.40:
                 break
             doc = self.docs[index]
             identity = (str(doc.metadata.get("source")), " ".join(doc.page_content.split()))

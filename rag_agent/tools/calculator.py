@@ -8,11 +8,18 @@ import re
 import statistics
 from collections.abc import Callable
 from decimal import Decimal
+from fractions import Fraction
 
-OPS: dict[type[ast.operator], Callable[[float, float], float]] = {
+# Arithmetic is exact: typed decimals become fractions, so 0.3 % 0.1 is 0 and 0.1 * 3 - 0.3 is 0,
+# where binary floats give 0.1 and 5.55e-17. Only the final result is rounded for display.
+OPS: dict[type[ast.operator], Callable[[Fraction, Fraction], Fraction]] = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-    ast.Div: lambda a, b: a / b, ast.Mod: operator.mod, ast.Pow: math.pow,
+    ast.Div: operator.truediv, ast.Mod: operator.mod, ast.Pow: operator.pow,
 }
+# Exact fractions can grow without bound in size while staying small in value ((1/3)**12)**12...).
+MAX_BITS = 2048
+# English thousands separators: 1,000 or 12,345.5 (not 1,5 or a list like 1,2,3).
+THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])")
 NumberList = list[float]
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)"
 # Dates (12/25/2026, 2026-12-25), phone numbers and IDs (0412-345-678, 10-3-2) are not sums.
@@ -30,17 +37,33 @@ def bounded(x: float) -> float:
     return x
 
 
-def evaluate(node: ast.AST) -> float:
+def exact(x: Fraction) -> Fraction:
+    """The same magnitude limit as bounded(), plus a size limit on the exact representation."""
+    if abs(x) > 10**15 or max(x.numerator.bit_length(), x.denominator.bit_length()) > MAX_BITS:
+        raise ValueError("Number exceeds the calculator limit.")
+    return x
+
+
+def evaluate(node: ast.AST) -> Fraction:
     if isinstance(node, ast.Constant) and isinstance(node.value, (float, int)) and not isinstance(node.value, bool):
-        return bounded(float(node.value))
+        # repr() is the shortest decimal that reads back as the same float, i.e. the typed literal.
+        return exact(Fraction(node.value) if isinstance(node.value, int) else Fraction(repr(node.value)))
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
         return evaluate(node.operand) * (-1 if isinstance(node.op, ast.USub) else 1)
     if isinstance(node, ast.BinOp) and type(node.op) in OPS:
         lhs, rhs = evaluate(node.left), evaluate(node.right)
-        if isinstance(node.op, ast.Pow) and (abs(rhs) > 12 or not rhs.is_integer()):
-            raise ValueError("Use a small integer exponent.")
-        return bounded(OPS[type(node.op)](lhs, rhs))
+        if isinstance(node.op, ast.Pow):
+            if abs(rhs) > 12 or rhs.denominator != 1:
+                raise ValueError("Use a small integer exponent.")
+            rhs = int(rhs)  # An integer power of a fraction stays an exact fraction.
+        return exact(OPS[type(node.op)](lhs, rhs))
     raise ValueError("Only numbers and arithmetic operators are allowed.")
+
+
+def _shown(result: Fraction | float) -> str:
+    if isinstance(result, Fraction):
+        return str(result.numerator) if result.denominator == 1 else f"{float(result):.12g}"
+    return str(int(result)) if result.is_integer() else f"{result:.12g}"
 
 
 def calculate(question: str) -> str | None:
@@ -54,10 +77,12 @@ def calculate(question: str) -> str | None:
                      ("plus", "+"), ("minus", "-"), ("nhân", "*"), ("chia", "/"),
                      ("cộng", "+"), ("trừ", "-")]:
         translated = re.sub(r",?\s+" + name + r"\s+", " " + op + " ", translated)
-    if re.fullmatch(r"[\d.+*/%() \t-]+", translated):
-        raw = translated
+    percent_form = rf"({NUMBER})\s*%\s+(?:of|của)\s+({NUMBER})"
+    grouped = THOUSANDS.sub(lambda m: m[0].replace(",", ""), translated)
+    if re.fullmatch(r"[\d.+*/%() \t-]+", grouped) or re.fullmatch(percent_form, grouped):
+        raw = grouped
     stat = re.fullmatch(r"(?:the )?(" + "|".join(STATS) + r")(?:\s+of|\s+của)?[\s:(]+(.+?)\)?", raw)
-    percent = re.fullmatch(rf"({NUMBER})\s*%\s+(?:of|của)\s+({NUMBER})", raw)
+    percent = re.fullmatch(percent_form, raw)
     if not stat and not percent and not re.fullmatch(r"[\d.+*/%() \t-]+", raw):
         return None
     if not stat and not re.search(r"[+*/%-]", raw):
@@ -65,9 +90,10 @@ def calculate(question: str) -> str | None:
     if len(raw) > 240:
         raise ValueError("Calculation too long.")
     try:
+        result: Fraction | float
         if percent:
-            rate, amount = (bounded(float(value)) for value in percent.groups())
-            result = bounded(rate / 100 * amount)
+            rate, amount = (exact(Fraction(value)) for value in percent.groups())
+            result = exact(rate / 100 * amount)
         elif stat:
             numbers = stat[2].split(",")
             if not all(re.fullmatch(NUMBER, s.strip()) for s in numbers):
@@ -80,8 +106,7 @@ def calculate(question: str) -> str | None:
             result = evaluate(tree.body)
     except (ArithmeticError, SyntaxError, TypeError, ValueError) as exc:
         raise ValueError("Invalid or out-of-range calculation.") from exc
-    formatted = str(int(result)) if result.is_integer() else f"{result:.12g}"
-    return f"{raw} = {formatted}"
+    return f"{raw} = {_shown(result)}"
 
 
 def _single_seconds(evidence: str) -> Decimal | None:

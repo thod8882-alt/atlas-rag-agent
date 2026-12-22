@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from hashlib import sha256
 from threading import Event, Lock
 from time import perf_counter
 from typing import Any
@@ -9,6 +10,20 @@ from typing import Any
 from rag_agent.retrieval.library import Library
 
 logger = logging.getLogger(__name__)
+
+
+def _fingerprint(docs: list[Any]) -> str:
+    digest = sha256()
+    for doc in docs:
+        for part in (str(doc.metadata.get("source", "")), doc.page_content):
+            digest.update(part.encode("utf-8", "surrogatepass"))
+            digest.update(b"\x00")
+    return digest.hexdigest()
+
+
+def needs_models(source: str, question: str) -> bool:
+    """Only document questions use the search models; Chat and /commands never wait for them."""
+    return source != "general" and not question.lstrip().startswith("/")
 
 
 def _warm_local_llm() -> None:
@@ -55,7 +70,13 @@ class Warmup:
             docs = store.documents()
             # Graph and neural modes build their own index on first use; warm the default only.
             if docs and model not in MODES:
-                index = build_vector_store(split_docs(docs), cache_file=index_path(store, "local"), model=model)
+                cache = index_path(store, "local")
+                index = build_vector_store(split_docs(docs), cache_file=cache, model=model)
+                # Warm-up runs outside the write lock. If a document was added or deleted during
+                # the build, the cache just written describes the old library: remove it, so a
+                # deleted document's vectors never stay on disk. The next question rebuilds it.
+                if _fingerprint(store.documents()) != _fingerprint(docs):
+                    cache.unlink(missing_ok=True)
                 index.search_with_confidence("warm up", 1)
             if cross_encoder.enabled():
                 cross_encoder.score("warm up", ["warm up"])

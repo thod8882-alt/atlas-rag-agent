@@ -142,3 +142,37 @@ def mean(rows: Sequence[dict[str, float]]) -> dict[str, float]:
     if not rows:
         return {}
     return {key: round(float(np.mean([row[key] for row in rows])), 4) for key in rows[0]}
+
+def intervals(rows: Sequence[dict[str, float]], *, clusters: Sequence[Any] | None = None,
+              confidence: float = 0.95, seed: int = 0) -> dict[str, dict[str, Any]]:
+    """95% intervals for each metric in `rows` (add-only; the means above are unchanged).
+
+    0/1 metrics get a Wilson interval, or an entry-clustered bootstrap when
+    `clusters` says which questions share a library entry. Graded metrics
+    (reciprocal rank, recall, precision) always get a bootstrap interval.
+    """
+    from rag_agent.ranking import stats
+
+    if not rows:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for key in rows[0]:
+        values = [float(row[key]) for row in rows]
+        binary = all(v in (0.0, 1.0) for v in values)
+        if binary and clusters is None:
+            r = stats.rate(int(sum(values)), len(values), confidence)
+            out[key] = {"low": round(r.low, 4), "high": round(r.high, 4), "method": "wilson", "n": len(values)}
+        else:
+            iv = stats.bootstrap_mean(values, clusters=clusters, confidence=confidence, seed=seed)
+            out[key] = {"low": round(iv.low, 4), "high": round(iv.high, 4), "n": len(values),
+                        "method": "cluster-bootstrap" if clusters is not None else "bootstrap"}
+    return out
+
+
+def rate_interval(fraction: float, n: int, confidence: float = 0.95) -> dict[str, Any]:
+    """Wilson interval for a rate a report already stores as a rounded fraction of n."""
+    from rag_agent.ranking import stats
+
+    r = stats.rate_from(fraction, n, confidence)
+    return {"low": round(r.low, 4), "high": round(r.high, 4), "method": "wilson", "n": n,
+            "successes": r.successes}

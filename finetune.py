@@ -31,11 +31,16 @@ from rag_agent.ranking.finetuning import (
     Encoder, Pair, build_pairs, dense_order, dense_ranker, entry_folds, entry_groups, floor_from, gold_chunks,
     gold_similarities, primary_chunk, score_rankings, split_fingerprint, split_pairs, train_adapter,
 )
+from rag_agent.ranking import stats
 from rag_agent.ranking.ranker import save_json
 from rag_agent.retrieval import custom
 
 REPORT = ROOT / "output" / "my-model-report.json"
 PENALTIES = (10.0, 3.0, 1.0, 0.3, 0.1, 0.03, 0.01)
+# Install only on a statistically supported gain: the 95% interval for the held-out MRR
+# difference must sit above zero (and an exact sign test agree), while recall@4 and the
+# general benchmark may lose at most this much (non-inferiority).
+GATE_MARGIN = 0.02
 FOLDS = 4
 
 
@@ -170,8 +175,49 @@ def benchmark(bases: Sequence[Base], models: dict[str, NDArray[np.float32]],
                     for e, v in zip(examples, vectors, strict=True)]
             result[label] = {"questions": len(rows), "top1": float(np.mean([r["top1"] for r in rows])),
                              "recall_at_4": float(np.mean([r["recall_at_k"] for r in rows])),
-                             "mrr": float(np.mean([r["reciprocal_rank"] for r in rows]))}
+                             "mrr": float(np.mean([r["reciprocal_rank"] for r in rows])),
+                             "reciprocal_ranks": [float(r["reciprocal_rank"]) for r in rows]}
     return result
+
+
+def per_question(pairs: Sequence[Pair], chunks: Sequence[Document],
+                 rank: Callable[[str], list[int]], k: int = 4) -> dict[str, list[float]]:
+    """Reciprocal rank and recall@k for each question, for paired statistical comparisons."""
+    from rag_agent.ranking.evaluation import retrieval_scores
+
+    rows = [retrieval_scores(rank(pair.query), gold_chunks(pair, chunks), k) for pair in pairs]
+    return {"reciprocal_rank": [r["reciprocal_rank"] for r in rows],
+            "recall_at_k": [r["recall_at_k"] for r in rows]}
+
+
+def gate(label: str, held: dict[str, dict[str, list[float]]], general: dict[str, dict[str, Any]],
+         clusters: Sequence[str], seed: int) -> dict[str, Any]:
+    """Compare a candidate with plain BGE-M3 on the same questions, with uncertainty.
+
+    Questions from one library entry are resampled together. The candidate must be
+    "better" on held-out MRR and "no worse" (within GATE_MARGIN) on held-out recall@4
+    and on the general benchmark's MRR. With 37 held-out questions only a large gain
+    passes, which is the point: smaller gains are indistinguishable from chance.
+    """
+    if label == BGE_MODEL:
+        return {"eligible": False, "reason": "plain BGE-M3 won validation"}
+    checks = {
+        "held_out_mrr": stats.compare(held[BGE_MODEL]["reciprocal_rank"], held[label]["reciprocal_rank"],
+                                      clusters=clusters, margin=GATE_MARGIN, seed=seed),
+        "held_out_recall_at_4": stats.compare(held[BGE_MODEL]["recall_at_k"], held[label]["recall_at_k"],
+                                              clusters=clusters, margin=GATE_MARGIN, seed=seed),
+    }
+    reference, candidate = general.get(BGE_MODEL, {}), general.get(label, {})
+    if "reciprocal_ranks" in reference and "reciprocal_ranks" in candidate:
+        checks["benchmark_mrr"] = stats.compare(reference["reciprocal_ranks"], candidate["reciprocal_ranks"],
+                                                margin=GATE_MARGIN, seed=seed)
+    passed = (checks["held_out_mrr"].decision == "better"
+              and checks["held_out_recall_at_4"].decision in ("better", "no worse")
+              and "benchmark_mrr" in checks and checks["benchmark_mrr"].decision in ("better", "no worse"))
+    reason = "passed" if passed else ("no general benchmark to check" if "benchmark_mrr" not in checks
+                                      else "the gain over BGE-M3 is not statistically supported")
+    return {"eligible": passed, "reason": reason, "margin": GATE_MARGIN, "confidence": 0.95,
+            **{name: verdict.as_dict() for name, verdict in checks.items()}}
 
 
 def write_candidate(directory: Path, weights: NDArray[np.float32], details: dict[str, Any]) -> None:
@@ -203,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="base model to train on; all tries every installed one")
     parser.add_argument("--dry-run", action="store_true", help="show the training questions and stop")
     release = parser.add_mutually_exclusive_group()
-    release.add_argument("--force", action="store_true", help="install even if it scores worse than BGE-M3")
+    release.add_argument("--force", action="store_true", help="install even without a statistically supported gain over BGE-M3")
     release.add_argument("--candidate-dir", type=Path, help="write a new trial directory without installing")
     args = parser.parse_args(argv)
     if args.steps < 1:
@@ -288,6 +334,10 @@ def main(argv: list[str] | None = None) -> int:
     held = {name: score_rankings(test, chunks, rank) for name, rank in rankers.items()}
     seen = {name: score_rankings(train, chunks, rank) for name, rank in rankers.items()}
     general = benchmark(bases, models, floors)
+    held_rows = {name: per_question(test, chunks, rank) for name, rank in rankers.items()}
+    decision = gate(label, held_rows, general, [pair.entry for pair in test], args.seed)
+    for row in general.values():
+        row.pop("reciprocal_ranks", None)   # per-question lists stay out of the printed tables
     print("\nHeld-out questions (entries never seen in training):")
     table(held)
     print("Training questions (shows how well it fit, not how well it generalizes):")
@@ -295,9 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     print("General benchmark (fictional documents, checks nothing got worse):")
     table(general)
     print(f"\nChosen on validation: {label}")
-    eligible = (label != BGE_MODEL and held[label]["mrr"] >= held[BGE_MODEL]["mrr"]
-                and held[label]["recall_at_4"] >= held[BGE_MODEL]["recall_at_4"]
-                and general[label]["mrr"] >= general[BGE_MODEL]["mrr"] - 0.02)
+    eligible = decision["eligible"]
+    print(f"Install check: {decision['reason']}.")
     version = custom.version(weights, chosen.revision)
     details = {
         "format": 3, "version": version, "base": chosen.name, "base_revision": chosen.revision,
@@ -305,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
         "method": "question adapter, contrastive loss on labelled passages" if penalty is not None else "identity",
         "penalty": penalty, "steps": args.steps, "seed": args.seed, "holdout": args.holdout,
         "folds": folds, "split_fingerprint": split_fingerprint(train, test),
-        "losses": training_loss, "chosen": label, "candidate": candidate, "eligible": eligible,
+        "losses": training_loss, "chosen": label, "candidate": candidate, "eligible": eligible, "gate": decision,
         "min_similarity": floor, "search_floors": floors, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "training_questions": len(train), "test_questions": len(test),
         "held_out": held, "training": seen, "benchmark": general, "bases": choices,
@@ -317,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not (eligible or args.force):
         save_json(REPORT, {**details, "installed": False})
-        print("Kept the current model. BGE-M3 won validation or the candidate failed the held-out or benchmark check.")
+        print("Kept the current model. BGE-M3 won validation, or the candidate's gain was not statistically supported.")
         return 2
     install(weights, details)
     save_json(REPORT, {**details, "installed": True, "forced": args.force})

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from langchain_core.documents import Document
 
 from rag_agent.retrieval.advanced_search import bilingual_terms
+from rag_agent.security import guard
 
 # Treat matches as suspect data. Filtering is supplementary to the read-only
 # coordinator, exact span checks, and server-controlled source attribution.
@@ -56,11 +57,22 @@ def plain(text: str) -> str:
 
 
 def contains_secret(text: str) -> bool:
-    return bool(_PRIVATE.search(text) or _QUOTED_FIELD.search(text))
+    if _PRIVATE.search(text) or _QUOTED_FIELD.search(text):
+        return True
+    return guard.enabled() and guard.secret(text)
 
 
 def safe_text(text: str) -> bool:
-    return not (contains_secret(text) or _INSTRUCTION.search(plain(text)))
+    """False for credentials and for text that tries to instruct the model.
+
+    With ATLAS_GUARD on, rag_agent.security.guard replaces the plain regex: it undoes obfuscation
+    first and adds a learned detector. With it off, only the regex below runs, as before.
+    """
+    if contains_secret(text):
+        return False
+    if guard.enabled():
+        return not guard.check(text).flagged
+    return not _INSTRUCTION.search(plain(text))
 
 
 def terms(text: str) -> set[str]:
@@ -236,10 +248,13 @@ def passages(question: str, docs: list[Document]) -> list[Passage]:
 def _complete_span(text: str, quote: str) -> bool:
     """Keep complete sentences or lines, including list items and table rows."""
     # A word boundary alone permits dropping "not" or copying 12 from 12.50.
-    for match in re.finditer(re.escape(quote), text):
-        if not _START.search(text[:match.start()]):
+    # A lookahead finds every occurrence, overlapping ones included: in "Mx. x. x." the quote
+    # "x. x." first occurs mid-word, and only its second, overlapping occurrence is complete.
+    for match in re.finditer(f"(?={re.escape(quote)})", text):
+        start = match.start()
+        if not _START.search(text[:start]):
             continue
-        rest = text[match.end():]
+        rest = text[start + len(quote):]
         if _END.match(rest) or (rest[:1].isspace() and re.search(rf"{_STOP}\Z", quote)):
             return True
     return False

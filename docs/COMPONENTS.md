@@ -32,13 +32,13 @@ The [rag_agent package](../rag_agent/) groups application code by responsibility
 | [llm/local.py](../rag_agent/llm/local.py) | Validates the training and validation files, formats prompts, runs the exported Qwen3-0.6B selector with `onnxruntime-genai` and scores its quotes. At inference, prompts are limited to 3,072 tokens and generation defaults to 512 new tokens. |
 | [model_release.py](../rag_agent/model_release.py) | Writes complete JSON reports through a temporary file. Builds a model beside its destination, swaps it in after validation and restores the previous directory if the swap fails. |
 | [assistant/research.py](../rag_agent/assistant/research.py) | Runs local keyword, graph and neural or fusion searches. Checks source membership, disagreements and proposed evidence. |
-| [tools/calculator.py](../rag_agent/tools/calculator.py) | Parses bounded arithmetic, percentages and statistics. Leaves date-like strings, phone numbers and hyphenated IDs for ordinary question handling. Computes time differences and unit conversions from cited evidence. |
+| [tools/calculator.py](../rag_agent/tools/calculator.py) | Uses fractions for bounded arithmetic and percentages, floating-point numbers for list statistics and cited evidence for time differences and unit conversions. See [input formats and limits](WORKFLOW.md#use-the-calculator). |
 | [tools/insights.py](../rag_agent/tools/insights.py) | Parses numeric series and CSV columns, compares last value, rolling mean, trend and seasonal forecasts, and computes what-if scenarios. |
 | [tools/tutor.py](../rag_agent/tools/tutor.py) | Generates bilingual math and linear algebra exercises, grades answers and persists topic progress. |
 
 ### Retrieval and evidence
 
-All modules in this table live in [rag_agent/retrieval](../rag_agent/retrieval/).
+The [retrieval modules](../rag_agent/retrieval/) call the [security checks](../rag_agent/security/) when screening candidate evidence.
 
 | Module | Main responsibilities |
 | --- | --- |
@@ -56,6 +56,8 @@ All modules in this table live in [rag_agent/retrieval](../rag_agent/retrieval/)
 | [reranking.py](../rag_agent/retrieval/reranking.py) | Chooses the candidate count and uses cross-encoder relevance or a lexical score to order passages. |
 | [cross_encoder.py](../rag_agent/retrieval/cross_encoder.py) | Scores question–text pairs individually with the local BGE reranker and loads the sentence acceptance threshold. |
 | [evidence.py](../rag_agent/retrieval/evidence.py) | Filters likely credentials and embedded instructions. `answers_field` checks requested attributes, schedule details and weekdays in passages and quotes. `verify_quote` checks the numbered passage and complete text span. |
+| [security/guard.py](../rag_agent/security/guard.py), [normalize.py](../rag_agent/security/normalize.py) and [rules.py](../rag_agent/security/rules.py) | Inspect candidate text for sensitive values and embedded instructions. The optional guard checks several normalized readings and caches decisions. |
+| [security/model.py](../rag_agent/security/model.py) and [guard_model.npz](../rag_agent/security/guard_model.npz) | A small logistic classifier uses character sequences as features. When the weights are absent, the guard can still apply its rules. |
 | [critique.py](../rag_agent/retrieval/critique.py) | Finds comparable claims, flags possible conflicts across sources and reviews candidate sentences for relevance. |
 
 ### HTTP service and browser
@@ -63,7 +65,7 @@ All modules in this table live in [rag_agent/retrieval](../rag_agent/retrieval/)
 | Module | Main responsibilities |
 | --- | --- |
 | [web/server.py](../rag_agent/web/server.py) | FastAPI application factory, background jobs, versioned assets, request checks, rate control, library operations, PC authorization and JSON or streamed question responses. |
-| [web/warmup.py](../rag_agent/web/warmup.py) | Prepares local search and optional models in a background thread. `Warmup.snapshot()` reports [startup progress](WORKFLOW.md#check-startup-progress) and elapsed seconds once finished. |
+| [web/warmup.py](../rag_agent/web/warmup.py) | Prepares local search and optional models in a background thread. Discards the new cache if a second read shows changed source labels or text. `Warmup.snapshot()` reports [startup progress](WORKFLOW.md#check-startup-progress) and elapsed seconds once finished. |
 | [web/feedback.py](../rag_agent/web/feedback.py) | Review queue, ratings, corrections, approvals, eligible training examples and source-specific notes. |
 | [web/monitor.py](../rag_agent/web/monitor.py) | Tracks the last 500 measured turns across both chat routes per process. Measures the answer worker after any warm-up wait. Counts local and Gemini calls separately. Only Gemini usage enters the token cost estimate. |
 | [web/stress.py](../rag_agent/web/stress.py) | Bounded, four-worker synthetic index and API checks in a temporary library. Uses an in-process test client and mocked answers. |
@@ -106,8 +108,20 @@ The ONNX `bge-reranker` can rescore results from any of these methods. `bge-rera
 
 - Use `localhost` or `127.0.0.1` consistently. When present, `Origin` must match the request scheme and host. The server rejects cross-site and same-site fetches from other origins.
 - When `ATLAS_PASSWORD` is set, HTTP Basic credentials use username `atlas`. `GET /health` is exempt. The application shares one local workspace.
+- After 10 failed sign-ins in 60 seconds, protected requests receive `429` even with correct credentials until an attempt leaves the window. A request without an authorization header can trigger the initial `401` challenge without counting as a failure.
 - Read `csrf` from `GET /api/state` and send it as `X-CSRF-Token` on POST and DELETE. Use a known `Content-Length` without transfer encoding. An empty DELETE can omit the length. Requests other than uploads have a 32 KiB write limit. Uploads allow 5 MiB of file data plus up to 64 KiB for multipart framing.
-- POST and DELETE share one nonblocking write lock. Both chat routes and PC questions share a sliding limit of 10 requests per 60 seconds per server process. The request monitor covers the chat routes only.
+- Both chat routes share a write lock with library, review and memory changes. PC routes bypass that lock. One PC question can run alongside a chat. A second question needing the same lock gets `409` before it counts toward the question limit.
+- The two chat routes and `/api/pc/ask` share a separate limit of 10 questions per rolling 60 seconds per server process. Only chat requests appear in the request monitor.
+
+### Response headers
+
+| Header | Policy |
+| --- | --- |
+| `Content-Security-Policy` | Allows scripts, styles, images, connections, manifests, workers and form submissions from the same origin. Other resource types default to blocked. Base URLs and framing are disabled. |
+| `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` | Both use `same-origin`. |
+| `Permissions-Policy` | Denies camera, microphone, geolocation, payment, USB, serial and Bluetooth access. |
+| `Referrer-Policy`, `X-Content-Type-Options` and `X-Frame-Options` | `no-referrer`, `nosniff` and `DENY`, respectively. |
+| `Cache-Control` | Defaults to `no-store`. The [interface files](#browser-caching) have their own policies. |
 
 ### Application and library
 
@@ -118,7 +132,7 @@ The ONNX `bge-reranker` can rescore results from any of these methods. `bge-rera
 | GET | `/static/{filename}` | `app.js`, `style.css`, `icon.svg`, `icon-192.png` or `icon-512.png` |
 | GET | `/manifest.webmanifest` | Installation metadata and icons for the app |
 | GET | `/sw.js` | Interface caching worker, or a worker that unregisters itself when password protection is enabled |
-| GET | `/api/state` | Request token, general Chat configuration (`ready`), document selection (`document_model`), local warm-up (`warm.state` and optional `warm.seconds`), search readiness, version, jobs, documents and saved chats |
+| GET | `/api/state` | Request token, general Chat configuration (`ready`), document selection (`document_model`), local warm-up (`warm.state` and optional `warm.seconds`), search readiness, version, knowledge refresh, PC availability (`pc_enabled`), library write status (`writing`), documents and saved chats |
 | GET | `/api/metrics` | Process counters, `model_calls`, `remote_model_calls`, `local_model_calls`, Gemini usage estimates and the available neural benchmark summary |
 | POST | `/api/ask` | [Question payload](WORKFLOW.md#follow-a-chat-turn) with `source`, `question` and optional `chat_id`. Document modes allow one of `trained` or `ranking`. Returns the answer, `chat_id` and one-based `turn` assigned during the save. Use that turn number for feedback across browser tabs. |
 | POST | `/api/ask/stream` | Same JSON payload and saved result as `/api/ask`, delivered with [progress events](#streamed-questions) as newline-delimited JSON. |
@@ -139,13 +153,17 @@ Send `Content-Type: application/json`, `Accept: application/x-ndjson` and the us
 | `done` | Display the complete `result` object, including the saved chat ID and turn. |
 | `error` | Read `status` and `detail` from the event. The HTTP response may already have status 200. |
 
-The server sends progress and a final result, with no partial answer text. A connection ending without a final event leaves the outcome unknown. The worker holds the write lock until processing finishes, even if the client disconnects. [Check the saved chat before retrying](WORKFLOW.md#read-progress-and-stop-waiting).
+The server sends progress and a final result, with no partial answer text. Clients without a stream reader can use `POST /api/ask` directly. The browser also falls back to this route if an older server returns `404` or `405` for the stream.
+
+If a connection ends without a final event, the outcome is unknown. Avoid automatically repeating an accepted request. The worker holds the write lock until processing finishes, even if the client disconnects. [Check the saved chat before retrying](WORKFLOW.md#read-progress-and-stop-waiting).
 
 ### Browser caching
 
 The server appends `?v=` with the first 12 hexadecimal characters of each file’s SHA-256 digest to the script and stylesheet URLs. An exact match allows one year of immutable HTTP caching. Missing or outdated versions, icons, HTML, manifest and worker use `no-cache` for revalidation. API responses use `no-store`.
 
 The browser separately requests a service worker when the page is a secure context and the browser supports it. Without a password, it caches successful same-origin GETs for the interface as they occur. It checks the cache first for versioned files and otherwise tries the network before falling back to a saved copy. It skips home page URLs with a query string. A first visit may have no cached page yet.
+
+The worker keeps one version per file path in `atlas-shell-v1` and removes older `atlas-shell-` caches on activation. When `ATLAS_PASSWORD` is set, `/sw.js` instead serves a cleanup worker that clears the Atlas interface caches and unregisters itself on activation. The browser must reach the server to receive this update.
 
 ### Feedback and memory
 
@@ -161,13 +179,19 @@ The browser separately requests a service worker when the page is a secure conte
 
 ### Private PC requests
 
+The [launcher](WORKFLOW.md#search-this-pc) issues a single-use ticket valid for 90 seconds. Each successful exchange creates a separate eight-hour session. The server keeps up to 16 sessions and evicts the one nearest expiry when full. An expired, evicted or missing session returns `403`. The two POST routes also require the usual CSRF header.
+
 | Method | Path | Input or result |
 | --- | --- | --- |
-| POST | `/api/pc/unlock` | Exchanges `X-Atlas-Ticket` for a session token |
-| GET | `/api/pc/status` | Requires `X-Atlas-PC`. Returns drives, scan state and counts. |
-| POST | `/api/pc/ask` | Requires `X-Atlas-PC` and a JSON `question`. Returns the local answer, source paths and any matching excerpts. |
+| POST | `/api/pc/unlock` | Send the ticket in `X-Atlas-Ticket`. The browser sends an empty JSON object. Read `session` from the response. |
+| GET | `/api/pc/status` | Send the session in `X-Atlas-PC`. Returns `drives`, `state`, `indexed`, `skipped` and, after a successful scan, `updated`. |
+| POST | `/api/pc/ask` | Send `X-Atlas-PC` and a JSON object containing only `question` (1–2,000 characters after trimming). Returns a local answer, source paths and any matching excerpts. |
+
+### Error responses
 
 Errors generally carry `detail`. Check `400` for invalid input, `401` for sign-in, `403` for origin or token failures, `404` for missing resources, `409` for concurrent writes, stale reviews or duplicate notes, `411` for framing, and `413` for size limits. A `429` response supplies `Retry-After: 60`. Unexpected server failures can return a generic `502`.
+
+For a handled `ValueError`, the server replaces recognized absolute paths with `[path]` and limits the detail to 300 characters in both JSON and streamed errors. Authorized PC results still include the matching file paths. Review diagnostics before sharing them. The audit notes in `docs/SECURITY-REVIEW.md` are available only in the local checkout because they contain machine-specific details.
 
 ## Configuration
 
@@ -177,6 +201,7 @@ Use [.env.example](../.env.example) as a starting point. Keep actual credentials
 | --- | --- |
 | `GEMINI_API_KEY` | Enables Gemini API-key requests. Without a provider or a local selector, document replies use offline extraction. |
 | `ANSWER_LLM` | Unset or `gemini` uses Gemini for document selection when available. `off` uses local extraction. `local` uses the exported Qwen selector with local extraction as a fallback. General generated Chat still needs Gemini. |
+| `ATLAS_LOCAL_SELECTOR` | `standard` selects the three-pass export. `position-trial` selects the optional second export for local inference, warm-up and evaluation. This does not turn on local generation by itself. |
 | `GEMINI_MODEL` | API model identifier. Default `gemini-3.5-flash-lite`. |
 | `GEMINI_THINKING_LEVEL` | For the API client’s supported general chat models, defaults to `medium`. Other accepted values are `default`, `minimal`, `low` and `high`. Document selection has its own token budget. |
 | `GEMINI_VERTEX_PROJECT`, `GEMINI_VERTEX_LOCATION`, `GEMINI_VERTEX_ENDPOINT` | Configure all three together to use the Vertex endpoint in preference to the API key. The optional `google-genai` client uses Google application credentials, including `GOOGLE_APPLICATION_CREDENTIALS` when supplied. |
@@ -184,6 +209,7 @@ Use [.env.example](../.env.example) as a starting point. Keep actual credentials
 | `ATLAS_RERANK` | Enables second-stage passage ordering by default. Setting it to `false` also stops widening the candidate pool. |
 | `ATLAS_CROSS_ENCODER` | Enabled when the optional model is ready unless explicitly disabled. Controls both passage scoring and local sentence selection. |
 | `ATLAS_CROSS_ENCODER_DIR` | Optional reranker folder, absolute or relative to the project root. Point it at a calibrated trial such as `output/models/bge-reranker-atlas`. Remove the override and restart to use the downloaded model. |
+| `ATLAS_GUARD` | `off` uses the original evidence checks. `on` (default) enables the extended rules and the local detector when its weights are present. Restart to apply the setting. See [what the checks cover](WORKFLOW.md#check-sensitive-text). |
 | `ATLAS_CROSS_CANDIDATES` | Positive override for the cross-encoder pool. For four requested hits, the default cap is four with `bge-m3` or `my-model` and 16 otherwise. The cap cannot add candidates that retrieval never returned. |
 | `ATLAS_PASSWORD` | Optional Basic authentication password for the shared workspace. The username is `atlas`. Enabling it also retires the [interface caching worker](#browser-caching). |
 | `ATLAS_PC_DRIVES` | Empty by default. Comma-separated drive letters such as `C:,D:` enable indexing on eligible fixed Windows drives. |
@@ -211,6 +237,7 @@ Treat the following local files as private. SQLite data is unencrypted. Indexes 
 | `output/` reports | `ranking-metrics.json`, `my-model-report.json`, `rag-eval-report.json` and `stress.json`. Answer failures may include questions, source names and answer excerpts. |
 | `%LOCALAPPDATA%\AtlasRAG\pc-search.sqlite3` | Private Windows path catalog, file signatures, readability flags and searchable FTS terms. The one-use `pc-search.ticket` lives beside the database. |
 | Browser and process memory | Browser tab search preference in `sessionStorage`, PC authorization in page memory, server request tokens and a rolling metrics window. Restarting the server invalidates its request tokens. |
+| Guard cache | The server retains up to 8,192 recent text checks in process memory, including the input strings. Removing a document does not flush this cache. Restarting the server clears it. |
 | Browser Cache Storage | The [service worker](#browser-caching) stores the home page, manifest, icons, script and styles. It leaves API responses, document previews and chat history out of this cache. |
 
 Deleting an upload does not rewrite saved conversations or previously generated reports. Clearing a chat also removes its reviews. Notes, practice progress, models and the PC index have separate lifetimes. [The ignore rules](../.gitignore) distinguish generated and local material from bundled examples.
@@ -226,11 +253,14 @@ The [workflow guide](WORKFLOW.md#evaluate-and-train) explains which commands can
 | [ranking/splits.py](../rag_agent/ranking/splits.py) | Normalizes formatting variants and groups entries connected by shared questions or aliases. `independent_questions` reads both reserved question sets when present so the reranker and quote-selection data builders can reject overlaps. |
 | [finetune_llm.py](../finetune_llm.py) | Fits a LoRA adapter for Qwen3-0.6B quote selection. Keeps the best validation epoch, checks the adapter and merges it with the base. Fitting, merging and ONNX conversion use separate processes in the training environment. |
 | [llm/evaluate.py](../rag_agent/llm/evaluate.py) | Checks validation array format, exact targets, verbatim quotes, runtime evidence acceptance, refusals and latency. `--rotate` tests the same prompts after moving each first passage to the end and updating the reference positions. |
+| [llm/ordering.py](../rag_agent/llm/ordering.py) | Varies the order of candidate passages during the optional position trial. Updates every target index so the quote still names the same passage. |
 | [finetune_reranker.py](../finetune_reranker.py) and [ranking/reranker_tuning.py](../rag_agent/ranking/reranker_tuning.py) | Create labeled passage and sentence pairs, train a LoRA cross-encoder, convert the best checkpoint to INT8, fit its threshold on validation data and compare it with the downloaded model. |
 | [evaluate.py](../evaluate.py) and [ranking/evaluation.py](../rag_agent/ranking/evaluation.py) | Compute retrieval, answer and refusal metrics, latency and failure reports. When a reply includes both evidence and a refusal, the parser skips explicit refusals and checks the remaining citations. |
+| [ranking/stats.py](../rag_agent/ranking/stats.py) | Computes rate intervals, paired tests, grouped bootstrap estimates, sample sizes and calibration measures. Compare systems on identical questions and in the same order. |
 | [qa_check.py](../qa_check.py) | Checks evidence against each required entry offline. Saves diagnostics and returns 1 on a question execution error or an entirely stale set. Incorrect answers alone leave the exit code at 0. |
-| [evals/test-v2.json](../evals/test-v2.json) and [evals/guide-questions.json](../evals/guide-questions.json) | Reserved tests for the current library (56 answerable, 15 unsupported) and the five bundled guides (24 answerable, 16 unsupported). [Run the guide test](WORKFLOW.md#read-the-independent-qa-report) with both `--bundled-only` and `--set`. |
-| [ranking/attribute_negatives.json](../rag_agent/ranking/attribute_negatives.json) | Development examples for checking whether the source states the requested fact. Separate from the independent QA sets and the default calibration list. |
+| [test-v2.json](../evals/test-v2.json), [test-v2-exposed.json](../evals/test-v2-exposed.json) and [guide-questions.json](../evals/guide-questions.json) | The library regression set contains 56 answerable and 15 unsupported questions. The exclusions file records 26 items seen during rule development. The [blind guide test](WORKFLOW.md#read-the-independent-qa-report) contains 24 answerable and 16 unsupported questions. |
+| [ranking/attribute_negatives.json](../rag_agent/ranking/attribute_negatives.json) | Development examples for checking whether a source states the requested fact. Some overlap with the library regression set. Excluded from the reported calibrations and model fitting. |
+| [train_guard.py](../train_guard.py) and [security/redteam.py](../rag_agent/security/redteam.py) | Train the local text detector using development data and evaluate the evidence checks with temporary libraries. The [development](../evals/security/dev.json) and [test](../evals/security/test.json) fixtures are separate. |
 | [calibrate_cross_encoder.py](../calibrate_cross_encoder.py) | Estimates a sentence cutoff on correctly attributed training sentences and a separate negative set, including [32 bilingual practice questions](../rag_agent/ranking/calibration_questions.json) supplied by Claude. `--report` saves a trial threshold. |
 | [make_gemini_tuning_data.py](../make_gemini_tuning_data.py) and [ranking/gemini_tuning.py](../rag_agent/ranking/gemini_tuning.py) | Build separate training and validation indexes before retrieval. Exclude withheld answers and likely secrets, construct one- and two-part targets and optionally vary passage order. [selector_questions.json](../rag_agent/ranking/selector_questions.json) adds 40 optional English and Vietnamese unsupported requests for the bundled guides. |
 | [tune_gemini.py](../tune_gemini.py) | Submit or check a Google Vertex AI job using existing Cloud Storage files. |
@@ -246,14 +276,17 @@ The [workflow guide](WORKFLOW.md#evaluate-and-train) explains which commands can
 
 ## Tests
 
-Install [requirements-test.txt](../requirements-test.txt) for the application, Starlette test client and Google SDK types used by mocked Vertex tests. Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -q` from the repository root. The optional encoder integration tests can be skipped when model files are absent. [tests/__init__.py](../tests/__init__.py) normally disables the real cross-encoder so unit tests can supply their own scores. Run `node --test tests/web/preview.test.js tests/web/stream.test.js` for the browser [preview](../tests/web/preview.test.js) and [stream reader](../tests/web/stream.test.js) checks.
+Install [requirements-test.txt](../requirements-test.txt) for the application, Starlette test client and Google SDK types used by mocked Vertex tests. Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -q` from the repository root. The optional encoder integration tests can be skipped when model files are absent. [tests/__init__.py](../tests/__init__.py) normally disables the real cross-encoder so unit tests can supply their own scores.
+
+Run `node --test tests/web/preview.test.js tests/web/stream.test.js` for the browser [preview](../tests/web/preview.test.js) and [stream reader](../tests/web/stream.test.js) checks. If a restricted environment reports `spawn EPERM`, recent Node versions can run both files in the current process with `--test-isolation=none` immediately after `--test`.
 
 | Suite | Coverage |
 | --- | --- |
-| [assistant](../tests/assistant/) | [Chat routing](../tests/assistant/test_chat_routing.py), Gemini requests, [multipart answers](../tests/assistant/test_multipart.py), research and reasoning checks |
+| [assistant](../tests/assistant/) | [Chat routing](../tests/assistant/test_chat_routing.py), [CLI prompt checks](../tests/assistant/test_cli_model.py), Gemini requests, [multipart answers](../tests/assistant/test_multipart.py), research and reasoning checks |
 | [retrieval](../tests/retrieval/) | Source extraction, entry boundaries, knowledge sync, PC search, embeddings, reranking and [attribute checks](../tests/retrieval/test_evidence.py) |
 | [ranking](../tests/ranking/) | Ranking math, training, split isolation, answer labels, evaluation, adaptation, tuning data and [QA report and exit code checks](../tests/ranking/test_qa_check.py) |
-| [tools](../tests/tools/) | Arithmetic precision, time series, scenarios and tutoring |
-| [web](../tests/web/) and [test_release.py](../tests/test_release.py) | Feedback, isolated HTTP behavior, [warm-up, streaming and interface caching](../tests/web/test_app_shell.py), workload checks, checkpoint validation and rollback |
+| [security](../tests/security/test_guard.py) | Screening of credentials and embedded instructions, normalization and detector behavior |
+| [tools](../tests/tools/) | [Arithmetic precision and input formats](../tests/tools/test_calculator_precision.py), time series, scenarios and tutoring |
+| [web](../tests/web/) and [test_release.py](../tests/test_release.py) | Feedback, [PC sessions, sign-in limits and response headers](../tests/web/test_security.py), [warm-up, streaming and interface caching](../tests/web/test_app_shell.py), workload checks, checkpoint validation and rollback |
 
 [Back to the component list](#atlas-component-reference) · [Workflow guide](WORKFLOW.md) · [Project README](../README.md)

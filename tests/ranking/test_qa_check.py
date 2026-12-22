@@ -152,6 +152,8 @@ class IndependentChecks(unittest.TestCase):
         self.assertEqual(report["summary"]["expected_answer"], 1)
         self.assertEqual(report["summary"]["declined_unanswerable"], 1)
         self.assertEqual(report["summary"]["fallbacks"], 1)
+        self.assertEqual(report["intervals"]["expected_answer"]["n"], 1)
+        self.assertEqual(report["intervals"]["declined_unanswerable"]["method"], "wilson")
         self.assertEqual(report["summary"]["errors"], 0)
 
     def test_invalid_calibration_and_missing_selector_stop_before_inference(self):
@@ -180,6 +182,8 @@ class IndependentChecks(unittest.TestCase):
             self.assertEqual(qa_check.main([*self.args, "--no-cross-encoder"]), 1)
         report = json.loads(self.report.read_bytes())
         self.assertEqual(report["summary"]["errors"], 2)
+        self.assertNotIn("faithful", report["intervals"])
+        self.assertEqual(report["intervals"]["declined_unanswerable"]["n"], 1)
         self.assertEqual(report["summary"]["declined_unanswerable"], 0)
         self.assertEqual(len(report["failures"]), 2)
 
@@ -192,6 +196,7 @@ class IndependentChecks(unittest.TestCase):
         report = json.loads(self.report.read_bytes())
         self.assertEqual(report["skipped_stale"], ["one"])
         self.assertEqual(report["rows"], [])
+        self.assertEqual(report["intervals"], {})
 
     def test_test_file_cannot_be_overwritten_with_a_report(self):
         with patch("rag_agent.assistant.coordinator.respond", return_value={"answer": "", "sources": []}):

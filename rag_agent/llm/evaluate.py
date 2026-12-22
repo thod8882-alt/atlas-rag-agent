@@ -16,7 +16,7 @@ import statistics
 import time
 from pathlib import Path
 
-from rag_agent.config import LOCAL_LLM_DIR, ROOT
+from rag_agent.config import ROOT
 from rag_agent.llm import local
 from rag_agent.model_release import save_json
 
@@ -36,7 +36,7 @@ def rotate(example: local.Example) -> local.Example:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", type=Path, default=LOCAL_LLM_DIR)
+    parser.add_argument("--model", type=Path, default=local.active_directory())
     parser.add_argument("--data", type=Path, default=ROOT / "output" / "gemini-tuning" / "validation.jsonl")
     parser.add_argument("--threads", type=int, default=local.THREADS)
     parser.add_argument("--rotate", action="store_true", help="move each first passage to the end to test position bias")

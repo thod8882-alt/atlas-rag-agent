@@ -235,3 +235,9 @@ Standard document search uses TF-IDF and passage reranking. To enable trained, a
 See [assistant](rag_agent/assistant/) for chat routing and evidence selection, [retrieval](rag_agent/retrieval/) for indexing and quote checks, [ranking](rag_agent/ranking/) for model training, and [web](rag_agent/web/) for the FastAPI server and browser interface. Fictional training fixtures in [ranking_models](ranking_models/) stay separate from the chat library.
 
 Atlas is a learning project that includes AI-generated code and tests.
+
+### Check document filtering
+
+`ATLAS_GUARD=on` is the default. Atlas screens library passages for credentials and embedded instructions before using them as evidence. `ATLAS_GUARD=off` restores the earlier pattern checks. Restart after changing it. See [what the filter covers](docs/WORKFLOW.md#check-sensitive-text).
+
+Run `.\.venv\Scripts\python.exe -m rag_agent.security.redteam` to compare both settings on offline fixtures. To retrain the separate text detector, `.\.venv\Scripts\python.exe train_guard.py` writes `rag_agent/security/guard_model.npz`. Back up that file first if you want to preserve its weights. The trainer uses the optional public training data only when present locally.

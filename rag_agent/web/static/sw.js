@@ -1,14 +1,18 @@
 'use strict';
 // Caches only the app shell: the page, its script, styles, icons and manifest.
 // API responses, documents, chats and answers are never stored here.
-const CACHE = 'atlas-shell-v1';
+// Only caches named atlas-shell-* belong to Atlas. Other caches at this origin are left alone.
+const PREFIX = 'atlas-shell-';
+const CACHE = PREFIX + 'v1';
 const SHELL = new Set(['/', '/manifest.webmanifest', '/static/app.js', '/static/style.css',
   '/static/icon.svg', '/static/icon-192.png', '/static/icon-512.png']);
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+    for (const name of await caches.keys()) {
+      if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+    }
     await self.clients.claim();
   })());
 });
@@ -28,9 +32,10 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== location.origin || !SHELL.has(url.pathname)) return;
   if (url.pathname === '/' && url.search) return;
   event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
     // A versioned asset never changes, so the cached copy is exact.
     if (url.searchParams.has('v')) {
-      const hit = await caches.match(request);
+      const hit = await cache.match(request);
       if (hit) return hit;
     }
     // Everything else: the network first, the cached shell only when the server is down.
@@ -39,7 +44,7 @@ self.addEventListener('fetch', event => {
       event.waitUntil(remember(request, response.clone()));
       return response;
     } catch (err) {
-      const hit = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
+      const hit = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
       if (hit) return hit;
       throw err;
     }

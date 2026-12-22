@@ -21,7 +21,8 @@ const library = byId('library');
 const viewer = byId('viewer');
 const confirmBox = byId('confirm');
 const mobile = matchMedia('(max-width: 780px)');
-const state = { csrf: '', chats: [], documents: [], ready: false, model: '' };
+const state = { csrf: '', chats: [], documents: [], ready: false, model: '', session: '' };
+try { state.session = sessionStorage.getItem('atlas.session') || ''; } catch { /* Storage blocked. */ }
 let currentId = null;
 let busy = false;
 let uploading = false;
@@ -73,8 +74,22 @@ function toast(message) {
 
 const OFFLINE = 'Cannot connect to Atlas. Check that the local server is running.';
 
+// Public demo only (ATLAS_DEMO=1): the server keeps this tab's chats under a session it issues.
+// A header, not a cookie, so it also works when the demo is embedded in another site's page.
+function demoSession(headers) {
+  if (state.session) headers['X-Atlas-Session'] = state.session;
+  return headers;
+}
+
+function rememberSession(response) {
+  const issued = response.headers?.get?.('X-Atlas-Session');
+  if (!issued) return;
+  state.session = issued;
+  try { sessionStorage.setItem('atlas.session', issued); } catch { /* Kept in memory only. */ }
+}
+
 async function api(path, method = 'GET', data, signal) {
-  const headers = { Accept: 'application/json' };
+  const headers = demoSession({ Accept: 'application/json' });
   if (path === 'pc/unlock' && pcTicket) headers['X-Atlas-Ticket'] = pcTicket;
   else if (path.startsWith('pc/') && pcSession) headers['X-Atlas-PC'] = pcSession;
   if (method !== 'GET') headers['X-CSRF-Token'] = state.csrf;
@@ -89,6 +104,7 @@ async function api(path, method = 'GET', data, signal) {
     if (err?.name === 'AbortError') throw err;
     throw new Error(OFFLINE);
   }
+  rememberSession(response);
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
     const detail = result?.detail;
@@ -100,7 +116,11 @@ async function api(path, method = 'GET', data, signal) {
 // Ask with live progress: the server streams one JSON line per stage, then the answer.
 // Falls back to the plain request when streaming is unavailable.
 async function askStreaming(request, onStage, signal) {
-  const headers = { Accept: 'application/x-ndjson', 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrf };
+  // Decide before sending: once the server accepts a question it runs and saves it,
+  // so a question is never sent twice.
+  if (!globalThis.TextDecoderStream || !globalThis.ReadableStream) return api('ask', 'POST', request, signal);
+  const headers = demoSession({ Accept: 'application/x-ndjson', 'Content-Type': 'application/json',
+    'X-CSRF-Token': state.csrf });
   let response;
   try {
     response = await fetch('/api/ask/stream', { method: 'POST', headers, body: JSON.stringify(request),
@@ -109,13 +129,14 @@ async function askStreaming(request, onStage, signal) {
     if (err?.name === 'AbortError') throw err;
     throw new Error(OFFLINE);
   }
-  if (response.status === 404 || response.status === 405 || !response.body || !globalThis.TextDecoderStream) {
-    return api('ask', 'POST', request, signal);
-  }
+  rememberSession(response);
+  // Only a server without the streaming route (it ran nothing) gets the plain request.
+  if (response.status === 404 || response.status === 405) return api('ask', 'POST', request, signal);
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail;
     throw new Error(typeof detail === 'string' ? detail : 'Request failed (' + response.status + '). Please try again.');
   }
+  if (!response.body) throw new Error('Atlas is answering, but this browser cannot show it. Reload to see the saved answer.');
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   for (;;) {
@@ -258,7 +279,9 @@ function renderSource() {
   };
   byId('privacy').textContent = general ? (state.ready ?
     'Gemini receives your question and up to three recent exchanges from this chat. Files and saved notes stay separate.' :
+    state.demo ? 'Chat with Gemini isn\u2019t available in this public demo. Calculations work; choose My files for the guides.' :
     'Set GEMINI_API_KEY in .env and restart Atlas for general chat. Calculations work offline.') :
+    state.demo ? 'Public demo: answers come only from the bundled guides. Chats stay in this browser tab and are never saved.' :
     (web ? 'Atlas downloads public guides. ' : '') + (documentPrivacy[state.document_model] ||
       (state.ready ? documentPrivacy.gemini : documentPrivacy.extractive));
   byId('intro').textContent = general ? 'Ask a question, work through a problem or draft something together.' :
@@ -279,6 +302,10 @@ function renderSource() {
     ['web', 'How do Deep Agents use subagents?'],
     ['code', 'How can I stream tool results?'],
     ['books', 'How does RAG work in Deep Agents?'],
+  ] : state.demo ? [
+    ['books', 'Which file formats does Atlas support?', 'Atlas/atlas-help.md'],
+    ['code', 'How do I craft a bed in Minecraft?', 'Game guides/minecraft.md'],
+    ['chat', 'How long do parsnips take to grow?', 'Game guides/stardew_valley.md'],
   ] : [
     ['books', 'Which file formats does Atlas support?', 'Atlas/atlas-help.md'],
     ['web', 'What is machine learning?', 'Knowledge/Technology/Computing.md'],
@@ -322,11 +349,29 @@ function renderChats() {
   syncControls();
 }
 
+// Public demo: hide everything that would upload, fetch the web, reach this PC or keep data.
+function applyDemo() {
+  document.body.classList.add('demo');
+  for (const id of ['openPC', 'openMemory', 'openReview', 'openMetrics', 'dropzone']) {
+    const el = byId(id);
+    if (el) el.hidden = true;
+  }
+  for (const tab of modeButtons) if (tab.dataset.mode === 'web') tab.hidden = true;
+  if (source.value === 'web') source.value = 'local';
+  if (!byId('demoNote')) {
+    const note = node('p', 'demo-note', 'Public demo · answers come from a small set of bundled guides · ' +
+      'chats stay in this tab and are never saved');
+    note.id = 'demoNote';
+    byId('modes').before(note);
+  }
+}
+
 async function refresh() {
   const response = await api('state');
   if (!state.csrf && !response.ready) source.value = 'local';
   Object.assign(state, { trained_ready: false, advanced_ready: false, neural_ready: false, default_search: '' }, response);
   byId('openPC').hidden = !state.pc_enabled;
+  if (state.demo) applyDemo();
   renderSource();
   renderChats();
   renderDocuments();
@@ -380,9 +425,7 @@ async function loadChat(chat) {
     currentId = chat.id;
     source.value = data.source || chat.source || 'local';
     enterThread(chat.title);
-    thread.replaceChildren();
-    for (const msg of data.messages) thread.append(message(msg));
-    thread.scrollTop = thread.scrollHeight;
+    renderSavedMessages(data.messages);
     renderSource();
     renderChats();
   } catch (err) {
@@ -492,7 +535,8 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
   const turn = savedTurn ?? thread.querySelectorAll('.byline').length + 1;
   const rate = button('Give feedback on answer ' + turn, () => openFeedback(chat, turn), 'rate', 'review');
   rate.append('Feedback');
-  meta.append(copy, rate);
+  // The public demo keeps no feedback.
+  if (state.demo) meta.append(copy); else meta.append(copy, rate);
   // Keep the footer short. Technical details stay one hover or focus away.
   const modes = {general: 'Chat', calculator: 'Calculated', verified: 'Verified quotes',
     extractive: 'Local answer', fallback: 'Local answer · Quote selector unavailable'};
@@ -522,6 +566,97 @@ const STAGES = {
 
 function stopAnswer() {
   controller?.abort();
+}
+
+function renderSavedMessages(messages) {
+  thread.replaceChildren();
+  // Feedback numbering depends on the preceding replies already being in the thread.
+  for (const msg of messages) thread.append(message(msg));
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function savedAfterStop(chats, known, chatId, prompt, sourceName, previousTurns) {
+  // Another tab may have created a newer chat. A matching title alone is insufficient.
+  const title = Array.from(prompt.trim().replace(/\s+/gu, ' ')).slice(0, 80).join('');
+  const candidates = chatId ? [{id: chatId}] :
+    chats.filter(c => !known.has(c.id) && c.source === sourceName && c.title === title);
+  for (const {id} of candidates) {
+    const data = await api('chats/' + encodeURIComponent(id));
+    if (data.source !== sourceName) continue;
+    const messages = data.messages;
+    const end = chatId ? messages.length : Math.min(2, messages.length);
+    for (let i = chatId ? previousTurns * 2 : 0; i + 1 < end; i += 2) {
+      if (messages[i].role === 'user' && messages[i].content === prompt && messages[i + 1].role === 'assistant') {
+        return { id, messages };
+      }
+    }
+  }
+  return null;
+}
+
+async function checkStoppedTurn(snapshot, known, chatId, prompt, sourceName, previousTurns) {
+  if (snapshot.writing) return {status: 'waiting'};
+  if (chatId && !snapshot.chats.some(chat => chat.id === chatId)) {
+    return {status: snapshot.writing === false ? 'deleted' : 'waiting'};
+  }
+  const data = await savedAfterStop(snapshot.chats, known, chatId, prompt, sourceName, previousTurns);
+  if (data) return {status: 'saved', data};
+  // Older servers don't report whether a turn is still being written.
+  return {status: snapshot.writing === false ? 'missing' : 'waiting'};
+}
+
+// Stop ends the wait in this tab. Never resubmit a request on the user's behalf.
+function resyncAfterStop(chatId, user, note, prompt, sourceName) {
+  const known = new Set(state.chats.map(chat => chat.id));
+  const previousTurns = thread.querySelectorAll('.byline').length;
+  let tries = 0;
+  let idleChecks = 0;
+  const active = () => note.isConnected && thread.lastElementChild === note;
+  const check = async () => {
+    if (!active()) return;
+    if (++tries > 60) {
+      note.textContent = 'The answer hasn’t appeared yet. Check your saved chats before asking again.';
+      note.classList.remove('pending');
+      return;
+    }
+    if (!busy) {
+      try {
+        const snapshot = await api('state');
+        const {status, data} = await checkStoppedTurn(snapshot, known, chatId, prompt, sourceName, previousTurns);
+        if (!active()) return;
+        if (status === 'waiting') idleChecks = 0;
+        else if (status === 'saved' && !busy) {
+          state.chats = snapshot.chats;
+          currentId = data.id;
+          renderSavedMessages(data.messages);
+          renderChats();
+          return;
+        } else if (!busy && ++idleChecks >= 2) {
+          // Allow a just-submitted request time to acquire the server lock.
+          state.chats = snapshot.chats;
+          const drafted = !!question.value;
+          if (!drafted) question.value = prompt;
+          if (status === 'deleted' || (!chatId && !drafted)) {
+            newChat(true);
+          } else if (!drafted) {
+            user.remove();
+            note.remove();
+            renderChats();
+            resizeInput();
+          } else {
+            note.textContent = 'No answer was saved. Your new draft is unchanged.';
+            note.classList.remove('pending');
+            return;
+          }
+          const reason = status === 'deleted' ? 'This chat was deleted.' : 'No answer was saved.';
+          showMessage('error', reason + (drafted ? ' Your new draft is unchanged.' : ' Your question is back in the box.'), true);
+          return;
+        }
+      } catch { idleChecks = 0; }
+    }
+    setTimeout(check, 2000);
+  };
+  setTimeout(check, 1500);
 }
 
 async function send(event) {
@@ -566,15 +701,16 @@ async function send(event) {
     if (state.warm?.state === 'warming') state.warm = { state: 'ready' };
     try { await refresh(); } catch { toast('Reload to refresh the conversation list.'); }
   } catch (err) {
-    loading.remove();
-    user.remove();
-    question.value = prompt;
-    if (!currentId) newChat(true);
     if (err?.name === 'AbortError') {
-      // The server finishes the turn it started, so the answer may still appear in this chat.
-      toast('Stopped. Atlas may still save this answer to the chat.');
-      setTimeout(() => refresh().catch(() => {}), 5000);
+      const note = node('div', 'message pending stopped',
+        'Stopped waiting. Checking whether Atlas saved the answer…');
+      loading.replaceWith(note);
+      resyncAfterStop(currentId, user, note, prompt, source.value);
     } else {
+      loading.remove();
+      user.remove();
+      question.value = prompt;
+      if (!currentId) newChat(true);
       showMessage('error', err.message, true);
     }
   } finally {
@@ -675,7 +811,7 @@ async function preview(name) {
 }
 
 async function upload(file) {
-  if (!file || uploading) return;
+  if (!file || uploading || state.demo) return;
   if (file.size > 5 * 1024 * 1024) return showMessage('libraryFeedback', 'Choose a file no larger than 5 MiB.', true);
   if (!/\.(md|pdf|txt|docx|html?|json|csv)$/i.test(file.name)) return showMessage('libraryFeedback', 'Choose a PDF, DOCX, TXT, Markdown, HTML, JSON or CSV file.', true);
   const form = new FormData();

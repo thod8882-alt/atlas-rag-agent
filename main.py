@@ -90,6 +90,12 @@ def main() -> int:
         question = args.question or ("How do Deep Agents use subagents?" if args.source == "web"
                                      else "What can you help with?" if args.source == "general"
                                      else DEFAULT_QUESTION)
+        if args.stage in {"agent", "offline"}:
+            from rag_agent.retrieval.evidence import contains_secret
+            question = question.strip()
+            if len(question) > 2000 or contains_secret(question):
+                parser.error("Use at most 2,000 characters and remove credentials.")
+
         from rag_agent.retrieval.indexing import (
             build_vector_store,
             load_local_docs,
@@ -98,7 +104,7 @@ def main() -> int:
         )
         from rag_agent.retrieval.cli_search import retrieve
 
-        if args.stage == "research" or (args.stage in {"offline", "agent"} and question.strip().startswith("/")):
+        if args.stage == "research" or (args.stage in {"offline", "agent"} and question.startswith("/")):
             from rag_agent.assistant.commands import command_reply
             from rag_agent.retrieval.library import Library
             prompt = question.strip()
@@ -114,9 +120,6 @@ def main() -> int:
                 parser.error("Use a research topic or /help.")
         if args.stage == "agent" and args.source == "general":
             from rag_agent.assistant.chat import general_reply
-            from rag_agent.retrieval.evidence import contains_secret
-            if len(question) > 2000 or contains_secret(question):
-                parser.error("Use at most 2,000 characters and remove credentials.")
             print(general_reply(question, [])["answer"])
             return 0
         if args.stage == "chat":

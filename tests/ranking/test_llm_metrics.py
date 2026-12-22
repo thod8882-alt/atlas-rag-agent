@@ -69,6 +69,22 @@ class TrainingInputTests(TestCase):
                 self.assertRaisesRegex(ValueError, "validation answer"):
             local.read_splits(Path("train.jsonl"), Path("validation.jsonl"))
 
+    def test_position_trial_is_opt_in_for_both_warmup_and_generation(self) -> None:
+        with mock.patch.dict("os.environ", {"ATLAS_LOCAL_SELECTOR": "standard"}):
+            self.assertEqual(local.active_directory(), local.LOCAL_LLM_DIR)
+        trial = local.LOCAL_LLM_DIR.parents[1] / "local-llm" / "position-trial" / "onnx"
+        with mock.patch.dict("os.environ", {"ATLAS_LOCAL_SELECTOR": "position-trial"}), \
+                mock.patch.dict("sys.modules", {"onnxruntime_genai": mock.Mock()}), \
+                mock.patch.object(local, "_load", side_effect=RuntimeError("mock load")) as loader:
+            self.assertEqual(local.active_directory(), trial)
+            for call in (local.warm, lambda: local.generate("system", "user")):
+                with self.assertRaisesRegex(RuntimeError, "mock load"):
+                    call()
+                loader.assert_called_with(str(trial), local.THREADS)
+            with self.assertRaisesRegex(RuntimeError, "mock load"):
+                local.generate("system", "user", directory=Path("explicit"))
+            loader.assert_called_with("explicit", local.THREADS)
+
     def test_startup_warms_the_same_cached_model_without_generating_an_answer(self) -> None:
         def load(directory: str, threads: int):
             self.assertTrue(local._lock.locked())

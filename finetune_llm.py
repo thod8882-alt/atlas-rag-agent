@@ -96,6 +96,17 @@ def checked_adapter(directory: Path) -> dict:
     return metadata
 
 
+def position_parent(args: argparse.Namespace, data_digest: str) -> str:
+    """Keep the training split and adapter architecture fixed for an order experiment."""
+    parent = checked_adapter(WORK / "adapter")
+    if parent.get("data_sha256") != data_digest:
+        raise ValueError("The position trial needs the same training and validation data as its parent.")
+    settings = {"rank": args.rank, "alpha": args.alpha, "dropout": args.dropout, "targets": TARGETS}
+    if any(parent.get(key) != value for key, value in settings.items()):
+        raise ValueError("Match the LoRA settings of the original adapter for the position trial.")
+    return parent["adapter_sha256"]
+
+
 def export(source: Path, output: Path, precision: str, *, metadata: Path | None = None) -> None:
     """Keep the serving model intact if conversion, validation or publication fails."""
     with staged_model(output) as stage, TemporaryDirectory(dir=WORK, prefix="builder-") as cache:
@@ -131,6 +142,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--threads", type=int, default=10)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--precision", choices=["int4", "int8", "fp32"], default="int4")
+    parser.add_argument("--position-trial", action="store_true",
+                        help="continue the verified adapter with reordered passages in a separate trial directory")
     parser.add_argument("--fp32", action="store_true", help="train without bfloat16 autocast")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--time-only", action="store_true", help="time a few examples and stop")
@@ -140,6 +153,8 @@ def main(argv: list[str] | None = None) -> None:
     mode.add_argument("--export-only", action="store_true", help="export the merged model from the last run")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
+    if args.position_trial and args.export_base:
+        parser.error("The position trial uses a trained adapter and cannot export the untuned base.")
     if min(args.rank, args.epochs, args.accumulate, args.threads) < 1:
         parser.error("Rank, epochs, accumulation and threads must be positive.")
     if not all(math.isfinite(v) and v > 0 for v in (args.lr, args.alpha)):
@@ -154,8 +169,11 @@ def main(argv: list[str] | None = None) -> None:
         export(LLM_BASE_DIR, BASE_ONNX, args.precision)
         log(f"exported base model to {BASE_ONNX}")
         return
-    merged = WORK / "merged"
-    adapter_dir = WORK / "adapter"
+    run = WORK / "position-trial" if args.position_trial else WORK
+    run.mkdir(parents=True, exist_ok=True)
+    destination = run / "onnx" if args.position_trial else LOCAL_LLM_DIR
+    merged = run / "merged"
+    adapter_dir = run / "adapter"
     if args.time_only:
         fit(args, adapter_dir)
         return
@@ -172,21 +190,22 @@ def main(argv: list[str] | None = None) -> None:
     if not args.export_only:
         worker = [sys.executable, "-X", "utf8", "-u", str(Path(__file__).resolve())]
         subprocess.run([*worker, *argv, "--adapter-only"], check=True)
-        subprocess.run([*worker, "--threads", str(args.threads), "--merge-only"], check=True)
+        merge_options = ["--position-trial"] if args.position_trial else []
+        subprocess.run([*worker, "--threads", str(args.threads), *merge_options, "--merge-only"], check=True)
     saved = merged / "atlas-adapter.json"
     if not saved.is_file():
         # Older checkpoints kept the run record only beside their adapter.
         saved = adapter_dir / saved.name
         if "adapter_sha256" in json.loads(saved.read_bytes()):
             raise ValueError("Merged checkpoint has no matching training record. Retry --merge-only.")
-    export(merged, LOCAL_LLM_DIR, args.precision, metadata=saved)
-    log(f"exported tuned model to {LOCAL_LLM_DIR}")
+    export(merged, destination, args.precision, metadata=saved)
+    log(f"exported tuned model to {destination}")
 
 
 def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
     try:
         import torch
-        from peft import LoraConfig, get_peft_model
+        from peft import LoraConfig, PeftModel, get_peft_model
         from transformers import AutoModelForCausalLM, AutoTokenizer
     except ImportError:
         raise SystemExit("Use the separate training environment with requirements-llm.txt.") from None
@@ -197,8 +216,24 @@ def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
     files = [DATA / "train.jsonl", DATA / "validation.jsonl"]
     data_digest = sha256(files)
     train_raw, valid_raw = read_splits(*files)
-    train = [e for e in (encode(tokenizer, x) for x in train_raw) if e]
+    trial_info = {}
+    if args.position_trial:
+        from rag_agent.llm.ordering import ordered_training, rotated
+
+        parent_digest = position_parent(args, data_digest)
+        trial_info = {"parent_adapter_sha256": parent_digest, "ordering": "balanced-v1",
+                      "validation_orders": ["original", "rotated"], "validation_examples_per_order": len(valid_raw)}
+        valid_raw = valid_raw + [rotated(x) for x in valid_raw]
+        log(f"Position trial from adapter {parent_digest}, checking both validation orders.")
+
+    def encode_training(epoch: int) -> list[tuple[list[int], int]]:
+        rows = ordered_training(train_raw, args.seed + epoch) if args.position_trial else train_raw
+        return [e for e in (encode(tokenizer, x) for x in rows) if e]
+
+    train = encode_training(0)
     valid = [e for e in (encode(tokenizer, x) for x in valid_raw) if e]
+    if args.position_trial and len(valid) != len(valid_raw):
+        raise ValueError("Every validation example must fit in both orders.")
     if not train or not valid:
         raise SystemExit(f"Training and validation both need examples of at most {MAX_TOKENS} tokens.")
     lengths = sorted(len(ids) for ids, _ in train)
@@ -209,9 +244,14 @@ def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
     model = AutoModelForCausalLM.from_pretrained(LLM_BASE_DIR, dtype=torch.float32, local_files_only=True)
     model.config.use_cache = False
     model.activation_checkpointing_enable(activation_checkpointing_kwargs={"use_reentrant": False})
-    lora = LoraConfig(r=args.rank, lora_alpha=args.alpha, lora_dropout=args.dropout,
-                      target_modules=TARGETS, task_type="CAUSAL_LM")
-    model = get_peft_model(model, lora)
+    if args.position_trial:
+        model = PeftModel.from_pretrained(model, WORK / "adapter", is_trainable=True, local_files_only=True)
+        if position_parent(args, data_digest) != parent_digest:
+            raise ValueError("The starting adapter changed while loading.")
+    else:
+        lora = LoraConfig(r=args.rank, lora_alpha=args.alpha, lora_dropout=args.dropout,
+                          target_modules=TARGETS, task_type="CAUSAL_LM")
+        model = get_peft_model(model, lora)
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     log(f"LoRA rank {args.rank}, alpha {args.alpha}: {trainable:,} trainable parameters")
     autocast = not args.fp32
@@ -254,7 +294,9 @@ def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
     step = 0
     model.train()
     for epoch in range(args.epochs):
-        order = train[:]
+        order = encode_training(epoch) if args.position_trial and epoch else train[:]
+        if len(order) != len(train):
+            raise ValueError("Changing passage order changed the training batch count.")
         random.Random(args.seed + epoch).shuffle(order)
         for start in range(0, len(order), args.accumulate):
             group = order[start:start + args.accumulate]
@@ -283,7 +325,7 @@ def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
             history["best_epoch"] = epoch + 1
 
     if "best_epoch" not in history:
-        raise SystemExit("Validation loss never improved on the base model; nothing exported.")
+        raise SystemExit("Validation loss did not improve on the starting checkpoint. Nothing exported.")
     if sha256(files) != data_digest:
         raise ValueError("The training files changed during the run. Keep one dataset for the full fit.")
     metadata = {
@@ -294,7 +336,7 @@ def fit(args: argparse.Namespace, adapter_dir: Path) -> None:
         "data_sha256": data_digest, "adapter_sha256": adapter_digest(adapter_dir),
         "trainable_parameters": trainable, "threads": args.threads, "warmup": args.warmup,
         "minutes": round((time.perf_counter() - started) / 60, 1),
-        **history,
+        **trial_info, **history,
     }
     save_json(adapter_dir / "atlas-adapter.json", metadata)
     log(f"best epoch {history['best_epoch']} (validation loss {best:.4f}), adapter saved")

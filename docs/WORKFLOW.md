@@ -5,7 +5,7 @@ Atlas has three conversation sources and a separate Windows file search. **Chat*
 Use this page to trace a question, understand what gets saved and choose a command. The [component reference](COMPONENTS.md) maps each stage to source files, HTTP routes, settings and stored data. See the [README](../README.md) for installation.
 
 - [Choose a path](#choose-a-path) · [Start the server](#start-the-server) · [Install the web app](#install-the-web-app) · [Follow a chat turn](#follow-a-chat-turn)
-- [Build the document index](#build-the-document-index) · [Verify an answer](#verify-an-answer) · [Use document commands](#use-document-commands)
+- [Build the document index](#build-the-document-index) · [Verify an answer](#verify-an-answer) · [Use the calculator](#use-the-calculator) · [Use document commands](#use-document-commands)
 - [Search this PC](#search-this-pc) · [Review answers and save notes](#review-answers-and-save-notes)
 - [Use the terminal](#use-the-terminal) · [Evaluate and train](#evaluate-and-train) · [Troubleshoot](#troubleshoot)
 
@@ -58,7 +58,7 @@ Open [Atlas on localhost](http://127.0.0.1:8765/). Stop the foreground server wi
 
 1. [serve.py](../serve.py) checks the requested loopback port. It recognizes an existing Atlas page or Basic authentication challenge. An unidentified listener triggers an error. Use `--port 8766` for a different port.
 2. The launcher loads `.env`, turns off LangSmith and LangChain tracing, builds the FastAPI application and starts Uvicorn on `127.0.0.1` with access logs and proxy headers disabled.
-3. [create_app](../rag_agent/web/server.py) opens the SQLite library, registers routes, creates request tokens and initializes a write lock, a question counter and process-local metrics. At startup it schedules knowledge refresh, starts the configured PC scan and launches local model warm-up in a background thread. An injected test library skips the scheduled jobs and defaults to warm-up off. Shutdown signals the scanner and cancels the scheduled tasks.
+3. [create_app](../rag_agent/web/server.py) opens the SQLite library, registers routes and creates a request token. It sets up separate locks for library writes and PC questions, tracks failed sign-ins and question counts, and initializes process-local metrics. At startup it schedules knowledge refresh, starts the configured PC scan and launches local model warm-up in a background thread. An injected test library skips the scheduled jobs and defaults to warm-up off. Shutdown signals the scanner and cancels the scheduled tasks.
 4. [The browser](../rag_agent/web/static/app.js) loads `/api/state` for the request token, provider configuration, available rankers, documents, chats and job status. The initial tab is **Chat** when Gemini is configured and **My files** otherwise. Configuration alone does not test the provider connection. If initialization fails, use **Retry now** or wait for automatic retries. The delay starts at two seconds and doubles up to 30 seconds.
 5. The **Search settings** control under **My files** reflects the available methods. The browser remembers the choice in `sessionStorage` for both document tabs. Changing source starts a fresh conversation while keeping the previous one in the sidebar.
 
@@ -69,6 +69,8 @@ Open [Atlas on localhost](http://127.0.0.1:8765/). Stop the foreground server wi
 The server can respond while [warm-up](../rag_agent/web/warmup.py) is still running. Atlas prepares the standard **My files** index and tries a local query, scores a sample pair if the cross-encoder is enabled and loads the selected local Qwen model without generating a reply. Advanced and neural indexes are built on demand. This startup step does not call Gemini.
 
 While the browser says **Warming up…**, it polls `/health` about every 1.5 seconds. The `ok` field indicates that the server responds. The separate `warm` field can be `warming`, `ready`, `failed` or `off`. For duration, check `warm.seconds` in `/api/state` after completion. A failed warm-up leaves the server available to try loading models on demand.
+
+Both `/api/ask` and `/api/ask/stream` skip the warm-up wait for **Chat** and prompts beginning with `/`. Other document requests, including calculations in document tabs, can wait up to ten minutes for startup. This wait holds the library write lock and is excluded from the answer time in `/api/metrics`. **This PC** waits separately using its own lock. If a document changes during a cold build, Atlas discards the stale index cache.
 
 ### Install the web app
 
@@ -105,7 +107,7 @@ Suppose you choose **My files** and ask which formats Atlas supports. The browse
 
 The stream sends one JSON object per line. You may see `warming` before `working`. The final `done` event contains the complete reply in `result`. An `error` event carries a status and explanation. Text appears when the answer is complete. The [stream reference](COMPONENTS.md#streamed-questions) explains how a client should handle errors.
 
-**Stop** or **Esc** aborts the browser's wait and restores the draft. Once the server has accepted the question, its worker can still contact the provider, finish the answer and save the turn. Other writes can receive `409` while it finishes. Reopen the conversation from the sidebar before sending the same question again.
+**Stop** or **Esc** ends the browser’s wait. An accepted request can still contact the provider, finish and save a reply. Atlas checks for a matching turn in that conversation and source for up to about two minutes. While the server is writing, other writes may receive a `409`. If the answer appears, Atlas restores the saved chat. If two idle checks find no answer, Atlas restores the question to an empty composer. A draft you have started typing takes priority. Check saved chats before resending if the server is unreachable.
 
 ## Build the document index
 
@@ -174,9 +176,15 @@ flowchart TD
 ### From question to candidate passages
 
 - On a follow-up such as “When does it open?”, Atlas looks for the subject in the last six messages, including earlier parts of the current question. It skips commands, small talk, explicit refusals and unsafe hints. A full question introducing a new subject starts its own search. The resolved question guides local search and evidence checks. Advanced and neural interactive searches can add up to two relevant notes of up to 180 characters each to the search query only. The provider receives the original question part and candidate text.
-- After the collection is ready, a recognized calculation bypasses passage search for that part. The [calculator](../rag_agent/tools/calculator.py) leaves date-like strings, phone numbers and hyphenated identifiers such as `2026-12-25` and `0412-345-678` for ordinary routing. This rule also applies in **Chat**. To divide three numbers, write `12 / 4 / 3` with spaces because `12/4/3` looks like a date. A vague request for a code can lead to a clarification.
+- After the collection is ready, a [recognized calculation](#use-the-calculator) bypasses passage search for that part. A vague request for a code can lead to a clarification.
 - Normal lookup requests four final passages. With [reranking](../rag_agent/retrieval/reranking.py) enabled it can fetch 16 candidates, remove duplicates and suspicious text, then order candidates by question–passage scores from the optional cross-encoder or by sentence support and original rank. The [evidence filter](../rag_agent/retrieval/evidence.py) checks source labels, content and relevant fields, such as time units for a duration question.
 - If nothing qualifies, the coordinator may try a single reformulation. Neural search can retry using graph retrieval and require a matching literal sentence. When [the conflict check](../rag_agent/retrieval/critique.py) detects inconsistent facts from different sources, Atlas shows both claims for review.
+
+### Check sensitive text
+
+Interactive chat and PC search check questions for recognizable credentials. When Atlas assembles document evidence, it also checks the candidate text and source labels for embedded instructions. By default, the [guard](../rag_agent/security/guard.py) checks normalized versions of the text and applies local rules. If the detector weights are present, a high score can also flag text containing a command. Setting `ATLAS_GUARD=off` restores the original pattern checks.
+
+These checks can miss secrets or hide a useful passage. They do not remove text from the original file, library, source preview or saved conversation. Review sensitive documents before importing them and keep credentials out of prompts and command lines. For a local check without sending excerpts to a provider, use [`--stage offline --source local`](#use-the-terminal).
 
 ### From evidence to a cited reply
 
@@ -198,6 +206,21 @@ Each part can cite up to four quotes. Atlas groups identical text with its sourc
 - If all the quotes for a part already appeared earlier, Atlas usually skips that block. A supported duration or conversion can still appear after an arrow. A conversion referring to “it” can use the immediately preceding unambiguous answer.
 - A genuinely unsupported part can receive a refusal alongside cited answers. Multiple blocks keep their original part numbers and order. A single remaining block appears without a number. The citation scorer skips explicit refusal blocks when checking the other quotes. Independent QA still requires evidence for every answerable part.
 
+## Use the calculator
+
+In **Chat**, Atlas first tries the [local calculator](../rag_agent/tools/calculator.py). In a document conversation it tries each part after loading the collection. If a prompt falls outside the calculator’s syntax, normal routing resumes. In **Chat**, that can send the prompt to Gemini.
+
+| Input | Interpretation |
+| --- | --- |
+| `12.5% of 1,200` | Percentage calculation yielding 150. Use a decimal point and groups of three digits after a thousands comma. |
+| `17 % 5` | Remainder after division, yielding 2. |
+| `mean of 1000,2000,3000` | Three values with mean 2000. Commas separate list items, so omit thousands separators in statistics. |
+| `12 / 4 / 3` | Successive division yielding 1. Without spaces, `12/4/3` looks like a date. Date-like strings, phone numbers and identifiers such as `2026-12-25` and `0412-345-678` skip arithmetic. |
+
+Arithmetic and percentages use fractions. For example, `0.1 * 3 - 0.3` gives zero. Long decimal literals can lose precision during parsing. List statistics use floating-point numbers, and `stdev` and `variance` use sample formulas. Noninteger answers display up to 12 significant digits.
+
+Keep the normalized expression within 240 characters. Values and intermediate arithmetic results are bounded by 10¹⁵ in magnitude, with at most 2,048 bits for each numerator or denominator. Powers use `**` with an integer exponent from −12 to 12. Overly complex expressions and division by zero produce an error.
+
 ## Use document commands
 
 Enter these in a document conversation. [The command router](../rag_agent/assistant/commands.py) handles recognized commands before normal retrieval. In **Chat**, slash commands return usage guidance. In a document tab, an unknown path-like prompt such as `/status` can pass through to ordinary search.
@@ -217,13 +240,17 @@ The four [research commands](../rag_agent/assistant/research.py) require the opt
 
 ## Search this PC
 
-1. On Windows, configure `ATLAS_PC_DRIVES` with fixed drive letters and restart Atlas. [The scanner](../rag_agent/retrieval/pc.py) starts with the server, even before anyone opens the panel. It checks again five minutes after each scan. It can serve questions from a partial index.
+1. On Windows, set `ATLAS_PC_DRIVES` to the fixed drive letters you want to index, such as `D:` or `D:,E:`, and restart Atlas. Each entry selects a whole drive. [The scanner](../rag_agent/retrieval/pc.py) starts with the server, even before anyone opens the panel. It checks again five minutes after each scan. It can serve questions from a partial index.
 2. Double-click [Open Atlas PC.cmd](../Open%20Atlas%20PC.cmd). It starts or recognizes the server on port 8765. [open_pc.py](../open_pc.py) writes a one-use ticket in the user's local profile and opens a tab with the ticket in the URL fragment. The browser removes the fragment, exchanges the ticket within 90 seconds and keeps the session token in memory.
-3. The scanner skips hidden, system, linked, offline and likely sensitive paths, as well as selected cache and application folders. It supports the library file extensions plus `.markdown`, `.rst`, `.tsv`, `.pptx` and `.xlsx`. Here CSV and JSON are searchable text. Spreadsheet extraction uses stored cell values. The size, character and PDF page limits still apply.
+3. The scanner skips hidden, system, linked, offline and likely sensitive paths, as well as selected cache and application folders. It supports the library file extensions plus `.markdown`, `.rst`, `.tsv`, `.pptx` and `.xlsx`. Here CSV and JSON are searchable text. Files are limited to 5 MiB and 200,000 extracted characters, with up to 150 pages for PDFs. PowerPoint and Excel extraction reads up to 16 MiB of expanded XML per file. Spreadsheets use stored cell values.
 4. The scanner reuses entries with unchanged size and modification time. It commits changes in batches and removes missing paths after a completed scan. A question searches SQLite FTS5 with up to 32 distinct terms and shortlists up to 20 files by BM25. Atlas reopens and checks each file before quoting it.
 5. Name filtering and a keyword shortlist reduce large results to at most 32 chunks. BGE-M3 runs if ready, otherwise TF-IDF runs. The coordinator selects local evidence and returns excerpts. Each question is independent. There is no chat save or feedback step.
 
-Closing the panel clears displayed questions and answers. Reloading the tab loses the in-memory token. Use the launcher again to regain access. Clearing the drive setting and restarting disables access. The [unencrypted index](COMPONENTS.md#stored-data) remains on disk. Filename and content filters are heuristics, so select drives accordingly.
+**Sessions and limits.** Each unlock lasts up to eight hours. The server keeps at most 16 sessions, retiring the oldest when another opens. Closing the panel clears displayed questions and answers but keeps access in that tab. Reloading the tab or restarting the server ends access. Use the launcher again after a session expires.
+
+Ask one PC question at a time, with up to 2,000 characters. A PC question can run alongside a chat. The [three question routes](COMPONENTS.md#request-rules) together allow ten questions per minute across all tabs.
+
+**What stays on disk.** Clearing the drive setting and restarting disables PC access. The [unencrypted index](COMPONENTS.md#stored-data) remains on disk. Filename and content filters can miss private files, so choose drives accordingly.
 
 ## Review answers and save notes
 
@@ -258,9 +285,14 @@ Closing the panel clears displayed questions and answers. Reloading the tab lose
 .\.venv\Scripts\python.exe main.py --stage chat --source local
 ```
 
-- `--source general` is available for `chat` and `agent` only. Those stages default to `general` when Gemini is configured. Other source defaults are `local`. Explicit `--source web` fetches the configured guides even with `--stage offline`.
+- `check` inspects the saved configuration and environment without making a provider request. It returns before processing source, embedding and reranking overrides. To test a search method, run `index` or `search` with `--embedding`.
+- For questions, `--source general` is available with `chat` and `agent` only. Those stages default to `general` when Gemini is configured. Other source defaults are `local`. Explicit `--source web` fetches the configured guides even with `--stage offline`.
+- `search`, `agent`, `offline` and `research` use a sample question for the selected source when you omit `--question`. An explicitly blank value is rejected. Interactive `chat` reads prompts from the terminal and starts a new conversation each time.
+- `agent` and `offline` trim each question, enforce 1–2,000 characters and reject recognizable credentials before processing commands or retrieving documents. Interactive `chat` applies the same checks. Standalone `search` and `research` skip this prompt credential check. The 2,000-character limit for `research` includes the added `/research ` prefix.
 - Local one-shot document questions read `data/` directly. Interactive chat, local research and recognized local slash commands can also read uploads. One-shot replies do not create chat turns. A tutor command can still change practice progress.
-- `--embedding` chooses a [search method](COMPONENTS.md#search-methods) for the run. `--no-rerank` preserves first-stage order. The optional cross-encoder can still score sentences for local answers. Use `ATLAS_CROSS_ENCODER=false` to disable that step too.
+- `--embedding` chooses a [search method](COMPONENTS.md#search-methods) for ordinary document queries. Research commands select their own methods. `--no-rerank` preserves first-stage order. The optional cross-encoder can still score sentences for local answers. Use `ATLAS_CROSS_ENCODER=false` to disable that step too.
+
+**Keep terminal output private.** The `search` stage prints matching passages without running the answer verifier. With `--no-rerank`, it also bypasses the reranker’s text screening. Document answers still check candidate passages before quote selection.
 
 ## Evaluate and train
 
@@ -308,7 +340,7 @@ In `evaluate.py`, the approximate check looks for an exact substring or at least
 
 ### Read the independent QA report
 
-Run `.\.venv\Scripts\python.exe -X utf8 qa_check.py` to score the current library using local extraction. The default [library test](../evals/test-v2.json) contains 56 answerable and 15 unsupported questions. The default report is `output/qa/test-v2-report.json`.
+Run `.\.venv\Scripts\python.exe -X utf8 qa_check.py` to score the current library using local extraction. The default [library test](../evals/test-v2.json) contains 56 answerable and 15 unsupported questions. The default report is `output/qa/test-v2-report.json`. Treat it as a regression check. Some questions informed rule development.
 
 For a comparison independent of uploads and Wikidata refreshes, use the [guide test](../evals/guide-questions.json). Its 40 questions include 24 answerable and 16 unsupported requests. The set covers English and Vietnamese.
 
@@ -325,6 +357,14 @@ For a comparison independent of uploads and Wikidata refreshes, use the [guide t
 | `failures` and `rows` | Inspect each missed question, cited sources, answer preview and any execution error. An unsupported request earns credit only for an explicit refusal. |
 
 **Check both the exit code and the report.** After writing the report, the command returns 1 if `summary.errors` is nonzero or no questions could be scored. A completed run with wrong answers, fallbacks or some skipped questions can return 0. A setup error can stop the command before it writes anything. Check the report’s `created` timestamp before relying on an existing file.
+
+**Compare saved runs.** The command below pairs questions by ID and excludes 26 items whose text or failures informed rule development. It reads the two saved reports without loading the models. The remaining 41 answerable and four unsupported questions give a useful cross-check, though four cases cannot support a reliable refusal estimate.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 qa_check.py --compare output/reranker-tuning/base-qa.json output/reranker-tuning/qa.json --exclude evals/test-v2-exposed.json
+```
+
+The `intervals` field reports uncertainty around each rate. For `evaluate.py`, the bootstrap groups questions by entry. For the guide and regression reports, Wilson intervals count individual questions. Questions about the same fact may be correlated. Keep the blind guide file out of development, and collect new questions for any later round of rule changes.
 
 ### Change a local model
 
@@ -405,11 +445,17 @@ Quantization can change scores. The `threshold` command verifies the saved split
 Read `output/reranker-tuning/check.json` for the held-out passage and sentence scores, correct answers, refusals and latency. Test the full chat pipeline separately, using the same library and retrieval settings for both runs.
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 evaluate.py --embedding bge-m3 --calibration output/reranker-tuning/base-threshold.json --report output/reranker-tuning/base-evaluation.json
 $saved = $env:ATLAS_CROSS_ENCODER_DIR
 try {
+    $env:ATLAS_CROSS_ENCODER_DIR = ""
+    $base = "output/reranker-tuning/base-threshold.json"
+    .\.venv\Scripts\python.exe -X utf8 evaluate.py --embedding bge-m3 --calibration $base --report output/reranker-tuning/base-evaluation.json
+    .\.venv\Scripts\python.exe -X utf8 qa_check.py --embedding bge-m3 --calibration $base --report output/reranker-tuning/base-qa.json
+
     $env:ATLAS_CROSS_ENCODER_DIR = "output/models/bge-reranker-atlas"
-    .\.venv\Scripts\python.exe -X utf8 evaluate.py --embedding bge-m3 --calibration output/models/bge-reranker-atlas/atlas-threshold.json --report output/reranker-tuning/evaluation.json
+    $trial = "output/models/bge-reranker-atlas/atlas-threshold.json"
+    .\.venv\Scripts\python.exe -X utf8 evaluate.py --embedding bge-m3 --calibration $trial --report output/reranker-tuning/evaluation.json
+    .\.venv\Scripts\python.exe -X utf8 qa_check.py --embedding bge-m3 --calibration $trial --report output/reranker-tuning/qa.json
 } finally {
     $env:ATLAS_CROSS_ENCODER_DIR = $saved
 }
@@ -475,16 +521,30 @@ These installation and download commands need network access. The remaining step
 
 **Identify the export you tested.** New base and tuned exports include [`atlas-runtime.json`](COMPONENTS.md#stored-data). It records the precision and file hashes. The selector validation report records these under `runtime` and includes `validation_sha256`. For current tuned exports, the pipeline reports include `local_run.runtime`. If the recorded hashes disagree with the files, evaluation stops. Keep the export together with its matching metadata and dataset. The app’s initial readiness check only checks for the required files and runtime package.
 
+### Check whether the selector relies on passage order
+
+Leave `ATLAS_LOCAL_SELECTOR=standard` for the first run. The optional position trial starts from that adapter and keeps the same training and validation files. It rearranges the training passages and records new passage indices for the same quotes. It checks the mean loss per target token over two presentations of each validation example, once in its original order and once with the first passage moved to the end. These are the same 32 examples, so the combined check still has 32 independent rows at most.
+
+```powershell
+.\output\venvs\llm\Scripts\python.exe -X utf8 finetune_llm.py --position-trial --epochs 1 --threads 8 --seed 42 --lr 0.00005
+$trial = "output/local-llm/position-trial/onnx"
+.\.venv\Scripts\python.exe -X utf8 -m rag_agent.llm.evaluate --model $trial --threads 4 --report output/local-llm/position-trial/ordinary.json
+.\.venv\Scripts\python.exe -X utf8 -m rag_agent.llm.evaluate --model $trial --threads 4 --rotate --report output/local-llm/position-trial/rotated.json
+```
+
+The trial writes separate adapter, merged and ONNX folders under `output/local-llm/position-trial/`. Check the exit status and timestamps before using them. A failed trial leaves previous files intact. Select an export based on validation before running the held-out checks. To test the second export, set `$env:ATLAS_LOCAL_SELECTOR = "position-trial"` in PowerShell and repeat the two `--local-llm` checks above with new report filenames. Return to `standard` afterwards. For the web app, the same selector setting only applies with `ANSWER_LLM=local`. Restart after a change.
+
 ## Troubleshoot
 
 | Observation | Where to look first |
 | --- | --- |
 | Server appears unavailable | Run `serve.py --status` with the same port. The Windows PC launcher uses port 8765. Its hidden server logs errors to `output/atlas-server.log`. |
+| Sign-in or a question returns `429` | Wait 60 seconds before retrying. The server has [separate limits](COMPONENTS.md#request-rules) for failed sign-ins and questions. After ten failed sign-ins, even valid credentials have to wait. During that pause `serve.py --status` can fail to identify Atlas while `/health` remains available. |
 | Browser shows local answers or a provider error | Run `main.py --stage check`. Verify the [provider settings](COMPONENTS.md#configuration), restart and refresh the browser. Check model access and quota separately. |
 | A file is listed but absent from results | Check readability, format, size and extraction limits. CSV is for analysis. For an upload, use interactive chat. A one-shot local search only sees folder files. |
 | A matching passage appears in `search` but the answer declines | Check complete sentences, requested fields, provenance and conflicting sources. The chat pipeline can expand queries and apply stricter evidence checks than passage search. |
 | A search method is absent or slow | Check the [dependencies and model files](COMPONENTS.md#search-methods). First use can include model loading and document encoding. The cross-encoder scores pairs individually. |
-| A PC request is refused | Confirm fixed drives are configured, restart after changes and launch a fresh authorized tab. Files changed since the last scan may need the next scan. |
+| A PC request is refused | For `403`, confirm fixed drives are configured, restart after changes and open a fresh tab with the launcher. For `409`, wait for the current PC question to finish. Files changed since the last scan may need the next scan. |
 | A correction is missing from training | Check the local source, saved approval and current text. Repeated or conflicting labels and overlaps with benchmark questions are filtered. |
 | A knowledge refresh fails | Check the topic mapping, public IDs, connectivity and locally edited output files. Preserve custom notes outside the managed knowledge folder. |
 

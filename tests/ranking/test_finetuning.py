@@ -361,6 +361,46 @@ class FloorTests(unittest.TestCase):
         doc, _, _, base = toy_library(entries=4)
         self.assertEqual(run_trial(doc, base, "--steps", "2")[0], 0)
 
+class StatisticalGateTests(unittest.TestCase):
+    """The install gate needs a gain larger than chance, not just a higher point estimate."""
+
+    @staticmethod
+    def rows(ranks: list[float], recall: list[float] | None = None) -> dict[str, list[float]]:
+        return {"reciprocal_rank": ranks, "recall_at_k": recall or [1.0] * len(ranks)}
+
+    def benchmark(self, base: list[float], candidate: list[float]) -> dict:
+        return {"bge-m3": {"reciprocal_ranks": base}, "my-model (bge-m3)": {"reciprocal_ranks": candidate}}
+
+    def test_a_large_consistent_gain_passes(self) -> None:
+        held = {"bge-m3": self.rows([0.5] * 37), "my-model (bge-m3)": self.rows([1.0] * 37)}
+        result = finetune.gate("my-model (bge-m3)", held, self.benchmark([1.0] * 80, [1.0] * 80),
+                               [f"e{i}" for i in range(37)], seed=0)
+        self.assertTrue(result["eligible"], result)
+        self.assertEqual(result["held_out_mrr"]["decision"], "better")
+
+    def test_a_one_question_gain_is_not_enough(self) -> None:
+        # The old gate installed this: held-out MRR 0.973 >= 0.959, recall equal, benchmark equal.
+        base = [1.0] * 35 + [0.5, 0.5]
+        held = {"bge-m3": self.rows(base), "my-model (bge-m3)": self.rows([1.0] * 36 + [0.5])}
+        result = finetune.gate("my-model (bge-m3)", held, self.benchmark([1.0] * 80, [1.0] * 80),
+                               [f"e{i // 2}" for i in range(37)], seed=0)
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["reason"], "the gain over BGE-M3 is not statistically supported")
+
+    def test_a_benchmark_loss_blocks_installation(self) -> None:
+        held = {"bge-m3": self.rows([0.5] * 37), "my-model (bge-m3)": self.rows([1.0] * 37)}
+        result = finetune.gate("my-model (bge-m3)", held, self.benchmark([1.0] * 80, [0.5] * 80),
+                               [f"e{i}" for i in range(37)], seed=0)
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["benchmark_mrr"]["decision"], "worse")
+
+    def test_missing_benchmark_or_plain_bge_never_installs(self) -> None:
+        held = {"bge-m3": self.rows([0.5] * 37), "my-model (bge-m3)": self.rows([1.0] * 37)}
+        clusters = [f"e{i}" for i in range(37)]
+        self.assertFalse(finetune.gate("my-model (bge-m3)", held, {}, clusters, seed=0)["eligible"])
+        self.assertFalse(finetune.gate("bge-m3", held, {}, clusters, seed=0)["eligible"])
+
+
 class SearchTests(unittest.TestCase):
     def test_my_model_uses_its_question_encoder_and_floor(self) -> None:
         chunks = [Document(page_content="Parking costs $5.", metadata={"source": "p.md"}),
@@ -423,6 +463,35 @@ class SearchTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_position_trial_keeps_all_outputs_separate(self) -> None:
+        import finetune_llm as llm
+
+        with TemporaryDirectory() as folder, mock.patch.object(llm, "WORK", Path(folder)), \
+                mock.patch.object(Path, "is_file", return_value=True), mock.patch("subprocess.run") as child, \
+                mock.patch.object(llm, "export") as publish, mock.patch.object(llm, "log"):
+            llm.main(["--position-trial", "--epochs", "1", "--threads", "3"])
+            self.assertEqual(child.call_count, 2)
+            for call in child.call_args_list:
+                self.assertIn("--position-trial", call.args[0])
+            trial = Path(folder) / "position-trial"
+            publish.assert_called_once_with(trial / "merged", trial / "onnx", "int4",
+                                            metadata=trial / "merged" / "atlas-adapter.json")
+
+    def test_position_trial_requires_a_matching_verified_parent(self) -> None:
+        import finetune_llm as llm
+
+        args = mock.Mock(rank=8, alpha=16, dropout=0.05)
+        saved = dict(rank=8, alpha=16, dropout=0.05, targets=llm.TARGETS, data_sha256="same",
+                     adapter_sha256="verified")
+        with mock.patch.object(llm, "checked_adapter", return_value=saved) as checked:
+            self.assertEqual(llm.position_parent(args, "same"), "verified")
+            checked.assert_called_once_with(llm.WORK / "adapter")
+            with self.assertRaisesRegex(ValueError, "data"):
+                llm.position_parent(args, "different")
+            args.rank = 4
+            with self.assertRaisesRegex(ValueError, "LoRA"):
+                llm.position_parent(args, "same")
+
     def test_local_training_exits_each_heavy_process_before_the_next_one(self) -> None:
         import finetune_llm as llm
 

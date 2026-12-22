@@ -1,0 +1,15 @@
+{
+  "_note": "test-v2 items that are no longer blind (2026-12-22). Score test-v2 with these set aside for a clean estimate; report them separately as a regression check. Do not train or tune on any test-v2 item.",
+  "copied_in_attribute_negatives": {
+    "reason": "Exact copy, paraphrase or translation in rag_agent/ranking/attribute_negatives.json (dev file for answer-quality round 2).",
+    "ids": ["kb-sodium", "kb-water", "kb-everest-height", "kb-python-creator", "kb-saturn-rings", "kb-eiffel-vi",
+            "rec-hybrid-weights", "faq-default-model-typo", "rec-semantic-cutoff", "gloss-chunk-size",
+            "faq-pdf-pages-typo", "neg-javascript-creator", "neg-water-boil"]
+  },
+  "failure_described_on_board": {
+    "reason": "QA described the failure on docs/COORDINATION.md before answer-quality round 2 fixed it.",
+    "ids": ["faq-bge-size-verify", "rec-default-mode", "html-record-key", "kb-piano-inventor",
+            "neg-refresh-default", "neg-bge-time", "neg-rate-change", "neg-glossary-aliases", "neg-tokyo-pop",
+            "neg-starry-night", "neg-nile-length-vi", "neg-mars-moons-vi", "neg-brazil-language"]
+  }
+}

@@ -79,9 +79,11 @@ class AppShellTests(unittest.TestCase):
             self.assertEqual(busy_stream.status_code, 409)
             # Reads never wait for the running question.
             self.assertEqual(self.client.get("/health").status_code, 200)
+            self.assertTrue(self.client.get("/api/state").json()["writing"])
             release.set()
             worker.join(10)
         self.assertEqual(events(result[0])[-1]["result"]["answer"], "done")
+        self.assertFalse(self.client.get("/api/state").json()["writing"])
         after = self.client.post("/api/ask", json={"source": "general", "question": "1 + 1"})
         self.assertEqual(after.status_code, 200, after.text)
 
@@ -133,6 +135,47 @@ class AppShellTests(unittest.TestCase):
         self.assertTrue(shell)
         self.assertFalse({path for path in shell if path.startswith(("/api", "/health"))})
         self.assertIn("!SHELL.has(url.pathname)", script)
+        # Other caches at this origin are neither read nor deleted.
+        self.assertNotIn("caches.match", script)
+        self.assertIn("name.startsWith(PREFIX)", script)
+
+
+class WarmingAppTests(unittest.TestCase):
+    """A real warm-up that is still running: only document questions wait for it."""
+
+    def setUp(self) -> None:
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.store = Library(root / "test.sqlite3", root)
+        self.enterContext(patch.dict(os.environ, {}, clear=True))
+        self.enterContext(patch.object(server, "trained_ready", return_value=False))
+        self.enterContext(patch("rag_agent.ranking.neural.readiness", return_value=(False, False)))
+        self.release = threading.Event()
+        self.addCleanup(self.release.set)
+
+        def slow_run(warm: Warmup, *args) -> None:
+            self.release.wait(10)
+            warm.state = "ready"
+            warm.done.set()
+
+        self.enterContext(patch.object(Warmup, "run", slow_run))
+        self.client = self.enterContext(TestClient(server.create_app(self.store, warm=True),
+                                                   base_url="http://localhost"))
+        self.client.headers["X-CSRF-Token"] = self.client.get("/api/state").json()["csrf"]
+
+    def test_chat_and_commands_answer_while_document_models_load(self) -> None:
+        self.assertEqual(self.client.get("/health").json()["warm"], "warming")
+        chat = events(self.client.post(server.STREAM_PATH, json={"source": "general", "question": "2 + 2"}))
+        self.assertEqual([e["stage"] for e in chat], ["working", "done"])
+        plain = self.client.post("/api/ask", json={"source": "local", "question": "/help"})
+        self.assertEqual(plain.status_code, 200, plain.text)
+
+    def test_a_document_question_reports_warming_then_answers(self) -> None:
+        reply = {"answer": "ok", "sources": [], "chat_id": "c", "turn": 1}
+        with patch.object(server, "answer_question", return_value=reply):
+            threading.Timer(0.3, self.release.set).start()
+            stream = events(self.client.post(server.STREAM_PATH, json={"source": "local", "question": "q"}))
+        self.assertEqual([e["stage"] for e in stream], ["warming", "working", "done"])
+        self.assertEqual(self.client.get("/health").json()["warm"], "ready")
 
 
 class PasswordShellTests(unittest.TestCase):
@@ -143,7 +186,9 @@ class PasswordShellTests(unittest.TestCase):
                 self.assertEqual(client.get("/sw.js").status_code, 401)
                 worker = client.get("/sw.js", auth=("atlas", "pw"))
         self.assertIn("unregister()", worker.text)
-        self.assertNotIn("atlas-shell", worker.text)
+        self.assertNotIn("atlas-shell-v", worker.text)
+        # Only Atlas's own caches are removed.
+        self.assertIn("name.startsWith('atlas-shell')", worker.text)
 
 
 class WarmupTests(unittest.TestCase):
@@ -170,6 +215,22 @@ class WarmupTests(unittest.TestCase):
                 warm.run(store, "local-tfidf")
             self.assertEqual(warm.snapshot()["state"], "ready")
             self.assertTrue((Path(root) / "test.local.npz").exists())
+
+    def test_an_index_for_a_library_that_changed_during_warm_up_is_not_kept(self) -> None:
+        with TemporaryDirectory() as root:
+            note = Path(root) / "notes.md"
+            note.write_text("# Apples\nApples are red fruit.", encoding="utf-8")
+            store = Library(Path(root) / "test.sqlite3", Path(root))
+            before = store.documents()
+            note.write_text("# Pears\nPears are green fruit.", encoding="utf-8")
+            after = store.documents()
+            warm = Warmup(True)
+            # The build sees the old library; the check afterwards sees it changed (a deletion).
+            with (patch.object(store, "documents", side_effect=[before, after]),
+                  patch("rag_agent.retrieval.cross_encoder.enabled", return_value=False)):
+                warm.run(store, "local-tfidf")
+            self.assertEqual(warm.snapshot()["state"], "ready")
+            self.assertFalse((Path(root) / "test.local.npz").exists())
 
 
 if __name__ == "__main__":

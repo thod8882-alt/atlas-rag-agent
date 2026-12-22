@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
-from rag_agent.config import LOCAL_LLM_DIR
+from rag_agent.config import LOCAL_LLM_DIR, ROOT
 from rag_agent.ranking.splits import exposes_answer, normalized_text, question_key
 
 MAX_PROMPT_TOKENS = 3072
@@ -212,8 +213,16 @@ def runtime_info(directory: Path) -> dict[str, Any]:
     return {"sha256": hashes, "precision": precision}
 
 
-def ready(directory: Path = LOCAL_LLM_DIR) -> bool:
+def active_directory() -> Path:
+    """Use the original export unless the separate position experiment is explicitly selected."""
+    if os.getenv("ATLAS_LOCAL_SELECTOR", "").strip().lower() == "position-trial":
+        return ROOT / "output" / "local-llm" / "position-trial" / "onnx"
+    return LOCAL_LLM_DIR
+
+
+def ready(directory: Path | None = None) -> bool:
     """Check the complete exported runtime without loading any model weights."""
+    directory = directory or active_directory()
     try:
         paths = (directory / name for name in RUNTIME_FILES)
         complete = all(path.is_file() and path.stat().st_size for path in paths)
@@ -234,10 +243,10 @@ def _load(directory: str, threads: int) -> tuple[Any, Any]:
 def warm() -> None:
     """Load the selected on-device model once without issuing a prompt."""
     with _lock:
-        _load(str(LOCAL_LLM_DIR), THREADS)
+        _load(str(active_directory()), THREADS)
 
 
-def generate(system: str, user: str, *, directory: Path = LOCAL_LLM_DIR,
+def generate(system: str, user: str, *, directory: Path | None = None,
              max_new_tokens: int = MAX_NEW_TOKENS, threads: int = THREADS) -> str:
     """Greedy decoding of one answer. Raises ValueError for prompts that are too long."""
     import onnxruntime_genai as og
@@ -246,7 +255,7 @@ def generate(system: str, user: str, *, directory: Path = LOCAL_LLM_DIR,
         raise ValueError("Threads and output token count must be positive.")
     # Include initialization so concurrent first requests cannot load multiple model copies.
     with _lock:
-        model, tokenizer = _load(str(directory), threads)
+        model, tokenizer = _load(str(directory or active_directory()), threads)
         ids = tokenizer.encode(chat_prompt(system, user))
         if len(ids) > MAX_PROMPT_TOKENS:
             raise ValueError("The passages are too long for the local model.")

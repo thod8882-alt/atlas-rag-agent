@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const script = readFileSync(join(__dirname, '../../rag_agent/web/static/app.js'), 'utf8');
 
-function page(routes) {
+function page(routes, { streams = true } = {}) {
   class Element {
     value = '';
     children = [];
@@ -29,7 +29,8 @@ function page(routes) {
       getElementById: byId, createElement: () => new Element(), createElementNS: () => new Element(),
       querySelectorAll: () => [], addEventListener() {},
     },
-    URLSearchParams, FormData, setTimeout, clearTimeout, setInterval, clearInterval, TextDecoderStream,
+    URLSearchParams, FormData, setTimeout, clearTimeout, setInterval, clearInterval,
+    ...(streams ? { TextDecoderStream, ReadableStream } : {}),
     location: { hash: '' },
     matchMedia: () => ({ addEventListener() {} }),
     fetch: (url, options) => {
@@ -39,8 +40,61 @@ function page(routes) {
     },
   };
   vm.runInNewContext(script, window);
-  return { askStreaming: window.askStreaming, calls };
+  return { askStreaming: window.askStreaming, savedAfterStop: window.savedAfterStop,
+    checkStoppedTurn: window.checkStoppedTurn, calls };
 }
+
+test('Stop waits during a write and only identifies a missing reply on an idle server', async () => {
+  const { checkStoppedTurn, calls } = page({});
+  const read = writing => checkStoppedTurn({chats: [], writing}, new Set(), null, 'Question', 'local', 0);
+  assert.equal((await read(true)).status, 'waiting');
+  assert.equal((await read(undefined)).status, 'waiting'); // an older server
+  assert.equal((await read(false)).status, 'missing');
+  assert.equal((await checkStoppedTurn({chats: [], writing: false}, new Set(), 'removed',
+    'Question', 'local', 1)).status, 'deleted');
+  assert.equal(calls.filter(c => c.startsWith('/api/chats/')).length, 0);
+});
+
+test('Stop checks a saved answer before restoring a draft on an idle server', async () => {
+  const messages = [{role: 'user', content: 'Question'}, {role: 'assistant', content: 'Reply'}];
+  const { checkStoppedTurn } = page({
+    '/api/chats/kept': () => new Response(JSON.stringify({source: 'local', messages})),
+  });
+  const result = await checkStoppedTurn({chats: [{id: 'kept'}], writing: false},
+    new Set(), 'kept', 'Question', 'local', 0);
+  assert.equal(result.status, 'saved');
+  assert.equal(result.data.id, 'kept');
+});
+
+test('Stop only restores the new chat for this question and source, even with another tab', async () => {
+  const prompt = 'What time?';
+  const chat = text => new Response(JSON.stringify({
+    source: 'local', messages: [{role: 'user', content: text}, {role: 'assistant', content: 'At ten.'}],
+  }));
+  const { savedAfterStop, calls } = page({
+    '/api/chats/right': () => chat(prompt),
+    '/api/chats/wrong': () => chat('Different question'),
+  });
+  const candidates = ['old', 'other', 'wrong', 'right'].map(id =>
+    ({id, source: id === 'other' ? 'general' : 'local', title: prompt}));
+  const result = await savedAfterStop(candidates, new Set(['old']), null, prompt, 'local', 0);
+  assert.equal(result.id, 'right');
+  assert.deepEqual(calls.filter(c => c.startsWith('/api/chats/')), ['/api/chats/wrong', '/api/chats/right']);
+});
+
+test('Stop ignores an older matching turn and a newer reply to another question', async () => {
+  const messages = [{role:'user', content:'Same?'}, {role:'assistant', content:'Earlier.'},
+    {role:'user', content:'Unrelated?'}, {role:'assistant', content:'Another tab.'}];
+  const { savedAfterStop } = page({
+    '/api/chats/existing': () => new Response(JSON.stringify({source:'local', messages})),
+  });
+  const read = () => savedAfterStop([], new Set(), 'existing', 'Same?', 'local', 1);
+  assert.equal(await read(), null);
+  messages.push({role:'user', content:'Same?'}, {role:'assistant', content:'New answer.'});
+  const restored = await read();
+  assert.equal(restored.id, 'existing');
+  assert.equal(restored.messages.at(-1).content, 'New answer.');
+});
 
 // A streamed body that arrives in uneven chunks, as a real network would deliver it.
 function ndjson(lines, status = 200) {
@@ -85,6 +139,23 @@ test('an older server without streaming falls back to the plain request', async 
   const result = await askStreaming({ question: 'x' }, () => {});
   assert.equal(result.answer, 'Plain');
   assert.deepEqual(calls.filter(url => url.startsWith('/api/ask')), ['/api/ask/stream', '/api/ask']);
+});
+
+test('a browser without stream support sends the question once, to the plain route', async () => {
+  const { askStreaming, calls } = page({
+    '/api/ask': () => new Response(JSON.stringify({ answer: 'Plain', chat_id: 'c3' }), { status: 200 }),
+  }, { streams: false });
+  assert.equal((await askStreaming({ question: 'x' }, () => {})).answer, 'Plain');
+  assert.deepEqual(calls.filter(url => url.startsWith('/api/ask')), ['/api/ask']);
+});
+
+test('an accepted question is never sent again, even if the reply cannot be read', async () => {
+  const { askStreaming, calls } = page({
+    '/api/ask/stream': () => ({ ok: true, status: 200, body: null }),
+    '/api/ask': () => assert.fail('the question was sent twice'),
+  });
+  await assert.rejects(askStreaming({ question: 'x' }, () => {}), /Reload to see the saved answer/);
+  assert.deepEqual(calls.filter(url => url.startsWith('/api/ask')), ['/api/ask/stream']);
 });
 
 test('a stream that ends without an answer is an error, not a silent blank reply', async () => {

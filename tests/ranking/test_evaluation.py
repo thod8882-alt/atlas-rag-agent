@@ -314,5 +314,48 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(result["abstained"], 1.0)
 
 
+
+class IntervalReportingTests(unittest.TestCase):
+    def test_answer_intervals_respect_conditional_denominators_and_pairing_order(self):
+        from rag_agent.assistant import NO_EVIDENCE_EN
+        doc = Document(page_content="The cafe opens at noon.", metadata={"source": "hours.md"})
+        first = Pair("When?", "Hours", doc.page_content, "hours.md#Hours")
+        second = Pair("At what time?", "Hours", doc.page_content, first.entry)
+        skipped = {"answer": NO_EVIDENCE_EN, "sources": []}
+        answer = {"answer": "The cafe opens at noon. (hours.md)", "sources": ["hours.md"]}
+        with mock.patch.object(evaluate, "UNANSWERABLE", ["Who?", "Why?"]), \
+                mock.patch("rag_agent.assistant.coordinator.respond", side_effect=[answer, skipped, skipped, answer]):
+            out = evaluate.score_answers("test", [doc], [], [first, second], False, store=object())
+        self.assertEqual(out["intervals"]["faithful"]["n"], 1)
+        self.assertEqual(out["intervals"]["exact_answer"]["n"], 2)
+        self.assertEqual(out["intervals"]["abstained"]["n"], 2)
+        self.assertEqual(out["intervals"]["abstained"]["method"], "wilson")
+        self.assertEqual(out["intervals"]["exact_answer"]["method"], "cluster-bootstrap")
+        self.assertEqual(out["entry_groups"], [0, 0])
+        self.assertEqual([r["exact_answer"] for r in out["rows"]], [1, 0])
+        self.assertEqual(out["refusals"], [1, 0])
+        self.assertNotEqual(out["order_sha256"], evaluate.pair_order([second, first], ["Who?", "Why?"]))
+        self.assertNotEqual(out["order_sha256"], evaluate.pair_order([first, second], ["Why?", "Who?"]))
+
+    def test_intervals_are_added_without_changing_means(self) -> None:
+        from rag_agent.ranking.evaluation import intervals
+        rows = [{"hit_at_1": float(i % 4 != 0), "reciprocal_rank": 1 / (1 + i % 3)} for i in range(37)]
+        before = mean(rows)
+        out = intervals(rows)
+        self.assertEqual(mean(rows), before)
+        self.assertEqual(out["hit_at_1"]["method"], "wilson")
+        self.assertEqual(out["reciprocal_rank"]["method"], "bootstrap")
+        for key, value in out.items():
+            self.assertLessEqual(value["low"], before[key])
+            self.assertGreaterEqual(value["high"], before[key])
+
+    def test_rate_interval_for_a_stored_fraction(self) -> None:
+        from rag_agent.ranking.evaluation import rate_interval
+        out = rate_interval(0.9189, 37)       # 34 of 37
+        self.assertEqual(out["successes"], 34)
+        self.assertLess(out["low"], 0.80)     # 37 questions leave a wide range
+        self.assertGreater(out["high"], 0.97)
+
+
 if __name__ == "__main__":
     unittest.main()

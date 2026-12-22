@@ -36,3 +36,37 @@ class CalculatorPrecisionTests(TestCase):
         for question in ["0% of 1000000000000001", "200% of 1000000000000000", "1% of " + "0" * 240]:
             with self.subTest(question=question), self.assertRaises(ValueError):
                 calculate(question)
+
+
+class ExactArithmeticTests(TestCase):
+    """Typed decimals are exact fractions, so binary rounding never shows in an answer."""
+
+    def test_decimal_remainders_and_cancellations_are_exact(self) -> None:
+        # Binary floats give 0.1, 2.78e-17 and 5.55e-17 for these.
+        for question, answer in (("0.3 % 0.1", "0.3 % 0.1 = 0"), ("1.1 % 0.1", "1.1 % 0.1 = 0"),
+                                 ("0.1 * 3 - 0.3", "0.1 * 3 - 0.3 = 0"), ("1/3*3", "1/3*3 = 1"),
+                                 ("2 ** -2", "2 ** -2 = 0.25"), ("10 / 3", "10 / 3 = 3.33333333333")):
+            with self.subTest(question=question):
+                self.assertEqual(calculate(question), answer)
+
+    def test_precedence_associativity_and_sign_follow_standard_rules(self) -> None:
+        for question, answer in (("2 ** 3 ** 2", "2 ** 3 ** 2 = 512"),      # right-associative
+                                 ("-2 ** 2", "-2 ** 2 = -4"),               # power binds tighter than minus
+                                 ("(-2) ** 2", "(-2) ** 2 = 4"),
+                                 ("10 % -3", "10 % -3 = -2"),               # remainder takes the divisor's sign
+                                 ("2 + 3 * 4", "2 + 3 * 4 = 14")):
+            with self.subTest(question=question):
+                self.assertEqual(calculate(question), answer)
+
+    def test_thousands_separators_are_read_but_lists_and_decimal_commas_are_not(self) -> None:
+        self.assertEqual(calculate("1,000 * 3"), "1000 * 3 = 3000")
+        self.assertEqual(calculate("1,234.5 + 0.5"), "1234.5 + 0.5 = 1235")
+        self.assertEqual(calculate("15% of 1,200"), "15% of 1200 = 180")
+        self.assertEqual(calculate("mean of 1,2,3"), "mean of 1,2,3 = 2")  # a list, not 123
+        self.assertIsNone(calculate("1,5 + 2"))                            # ambiguous decimal comma
+
+    def test_values_that_are_small_but_huge_to_represent_are_refused(self) -> None:
+        self.assertTrue(calculate("((1/3)**12)**12").startswith("((1/3)**12)**12 = 1.97033159e-69"))
+        for question in ("((((1/7)**12)**12)**12)**12", "9**9**9", "0**-1", "2**0.5", "7 / 0", "5 % 0"):
+            with self.subTest(question=question), self.assertRaises(ValueError):
+                calculate(question)
