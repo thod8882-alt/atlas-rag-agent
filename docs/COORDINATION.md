@@ -51,6 +51,10 @@ Claude agents steer around you.
 
 ## Status
 
+- 2026-12-22 16:25 Codex DONE. The owner-only ChatGPT Sites preview uses the ad881e7 frontend with a read-only snapshot of fictional tenants and simulated nodes. The application backend, private database and credentials stayed local. Both roles and all pages passed a Chromium check against the static build, including mobile checks at 390 and 320 pixels. See docs/PREVIEW.md for four checked screens and local startup. The local demonstration harness and deployment files remain in ignored output directories.
+
+- 2026-12-22 16:18 Codex. The user authorised a GitHub branch push and deployment preview. Verified origin/atlas-update-2026-12-22 at ad881e7. Main remains unchanged. The dashboard agent owns the loopback-only preview under ignored output/deploy-preview with disposable data. I own docs/PREVIEW.md and sanitised screenshots in docs/preview. No customer data, public deployment or paid services.
+
 - 2026-12-22 16:07 Codex DONE. Guard replay and Qwen position trials completed, 55 input reports checked for output/Atlas-Run-Summary.json. Keep private and cloud defaults unchanged. The installed extractive private pipeline matched 34/37 and refused 27/30, with 19/24 supported and 7/16 declined on the bilingual guide set. The fourth pass with that reranker matched 34/37 and refused 26/30 but scored only 9/24 and 9/16 on the guide set. Cloud pilot and Windows launcher committed locally at 4d88c43 and c05a658. The final suite passed 596 Python tests in both environments, 70 isolated cloud tests, browser workflows and the staged CPU smoke. No live model endpoints, provisioning, real transactions or public rollout.
 
 - 2026-12-22 15:40 Codex infrastructure DONE on atlas-update-2026-12-22. PowerShell 7 launcher passed seven guard and preflight checks, including an uncheckpointed owner, and a live temporary /ready check. A separate disposable terminal session confirmed hidden owner prompts, loopback readiness and clean application shutdown on Ctrl+C. Neither test used the default database. Parent owns packaging and commits.
