@@ -63,7 +63,7 @@ The answer matched on 23/26 questions about entries represented in training, 9/9
 
 **Nine unsupported requests received an answer in the first run.** That finding prompted new English and Vietnamese checks for missing attributes, such as a measurement or a date. Some later development examples overlapped with these 71 questions, and reviewers had seen several failures. This set now measures regression. It was excluded from fitting the model weights and setting thresholds.
 
-A separate agent wrote `evals/guide-questions.json` without seeing the other tests, answer code or results. The set contains 12 answerable and eight unsupported questions in each of English and Vietnamese. All 30 reference spans were verified against the five bundled guides. The questions have no exact normalized matches in the reviewed training, calibration or earlier evaluation data. Familiar facts can still recur. The blind check runs against the five guides only, so its percentages should be compared within that test.
+A separate agent wrote `evals/guide-questions.json` without seeing the other tests, answer code or results. The set contains 12 answerable and eight unsupported questions in each of English and Vietnamese. All 30 reference spans were verified against the five bundled guides. The questions have no exact normalized matches in the reviewed training, calibration or earlier evaluation data. These questions cover familiar documents. Of the 30 required evidence fragments, 22 also occur in training passages and 15 in target quotes. Some are short. The test measures responses to new questions about familiar content. The blind check runs against the five guides only, so its percentages should be compared within that test.
 
 ## Other retrieval checks
 
@@ -114,10 +114,14 @@ Single questions also appear in multipart requests. Sixty training examples move
 | Untuned, original | 4 | 1 | 2 | 0 | 9.66 s |
 | Three passes, original | 31 | 26 | 20 | 7 | 4.32 s |
 | Three passes, rotated | 30 | 19 | 13 | 7 | 4.52 s |
+| Extra pass, original | 32 | 27 | 22 | 6 | 4.69 s |
+| Extra pass, rotated | 31 | 19 | 16 | 4 | 4.39 s |
 
 Each exact set requires the right part, passage number and literal quote for every target. A malformed reply counts as a miss even when the reference contains no quotes. These measurements use four inference threads and exclude retrieval. The same 32 examples helped select the checkpoint, so these are development results.
 
 **Further training.** The first export lost seven exact sets when the first candidate moved to the end. Atlas continued from the verified adapter in a separate experiment with a smaller peak learning rate of 0.00005. All 239 training targets kept the same quote and passage. Among the 237 targets with more than one candidate, the original first, middle and last counts were 173, 40 and 24. The new counts were 80, 78 and 79. Two targets had only one possible position. The extra pass uses no new facts, and its checkpoint comparison uses both validation orders.
+
+The fourth pass took 53.2 minutes and completed 34 optimizer steps. Loss over both orders fell from 0.01766 to 0.01052. The selector found two more target quotes in the original order and three more after rotation. It gained one exact set on the original order, tied on the rotated order and declined fewer unsupported requests in both. The 24 target occurrences represent only 13 distinct quotes. Keep the original three-pass export available and keep the additional pass separate. A new decision needs more distinct evidence and unseen questions.
 
 ## Final answer comparison
 
@@ -129,14 +133,22 @@ Each row uses BGE-M3. “Installed” uses the existing 0.05399 cutoff. “Recal
 | Installed | 34 | 27 | 52 | 13 | 19 | 7 |
 | Recalibrated | 32 | 28 | 49 | 13 | 19 | 9 |
 | Trained | 33 | 30 | 47 | 14 | 17 | 12 |
+| Three passes + installed | 31 | 28 | 34 | 11 | 12 | 9 |
+| Three passes + trained | 29 | 28 | 35 | 11 | 12 | 10 |
+| Extra pass + installed | 34 | 26 | 27 | 13 | 9 | 9 |
+| Extra pass + trained | 33 | 25 | 27 | 13 | 10 | 10 |
+
+**Why neither Qwen export became the default.** With the installed reranker, the fourth pass improved exact matches from 31 to 34 on the 37 held-out questions. It also lost two correct refusals and fell from 12 to nine correct answers on the 24 independently written guide questions. The three-pass model did better on the independent questions but still fell short of the extractive pipeline’s 19. Each Qwen row represents an actual local selection run. All four completed all three suites with zero execution errors or fallbacks. The incorrect answers count against model quality.
 
 **The blind set is the most useful check on new questions.** With the installed reranker, Atlas found the required evidence for 9/12 English and 10/12 Vietnamese questions. It declined 4/8 and 3/8 unsupported requests, respectively. With the trained reranker those figures were 8/12 and 9/12 for evidence, and 7/8 and 5/8 for refusals. The 95% Wilson intervals for refusing unsupported requests span 23–67% for the installed version and 51–90% for the trained version. Sixteen requests cannot settle the question for other libraries.
 
-**Sensitivity to repeated material.** After removing two translated questions from the 30 unsupported cases, the installed, recalibrated and trained rerankers declined 26, 26 and 28 of the remaining 28. After setting aside 26 exposed regression questions, the same three systems found the expected evidence for 39, 37 and 36 of 41 questions. They all declined the four remaining unsupported requests.
+**Sensitivity to repeated material.** After removing two translated questions from the 30 unsupported cases, the installed, recalibrated and trained rerankers declined 26, 26 and 28 of the remaining 28. After setting aside 26 exposed regression questions, the same three systems found the expected evidence for 39, 37 and 36 of 41 questions. They all declined the four remaining unsupported requests. On the same 41 remaining positives, the three-pass selector matched 25 with the installed reranker and 26 with the trained one. The fourth-pass selector matched 21 and 20 respectively.
 
 **Paired comparisons.** Against the installed configuration, the trained reranker gained one exact answer and lost two. The estimated change was −2.7 percentage points with a 95% interval of −10.5 to +6.6. It gained three refusals and lost none, a change of +10 points with an interval of −4.2 to +20. The intervals combine paired resampling with a binary interval. The 10,000 resamples group positive questions by source entry. Refusals are resampled individually. These descriptive comparisons use no adjustment for multiple tests.
 
-**Latency.** Without the reranker, the median answerable question took 48 ms. With the installed, recalibrated and trained variants it took 729, 896 and 697 ms respectively. Hardware load varies, so small timing differences need repeated measurements.
+**Latency.** With the safety guard enabled, the median answerable question took 104 ms without a reranker. With the installed, recalibrated and trained variants it took 747, 826 and 1,372 ms respectively. For the three-pass selector the corresponding medians were 4,823 ms with the installed reranker and 4,248 ms with the trained one. The fourth pass took 4,256 and 3,554 ms. Hardware load varies, so small timing differences need repeated measurements.
+
+**Separate cloud results.** The cloud application evaluates customer-style document retrieval with fictional organisations and its own ranking and inference path. See the [cloud evaluation](../docs/PROJECT_STATE.md#cloud-quality) before applying the results in this chapter to a tenant workspace.
 
 ## Reproduce the checks
 
@@ -156,6 +168,7 @@ The [workflow](WORKFLOW.md#evaluate-and-train) covers setup, commands and the di
 | `output/refinement/challenge/report.json` | The isolated 12-question experiment and its fixed settings |
 | `output/refinement/ranker-metrics.json` | The linear training curve and retrieval checks |
 | `output/local-llm/` | Qwen progress, validation reports, best adapter and merged checkpoint |
+| `output/local-llm/position-trial/` | Separate fourth pass, parent adapter fingerprint, ordinary and rotated validation and end-to-end comparisons |
 | `output/refinement/isolated-qwen/` | Audited dataset and selector evaluation reports |
 | `output/reranker-tuning/` | Pair counts, checkpoint history, calibration and model comparisons |
 | `output/refinement/qwen-pilot/` | Excluded pilot and its verified backup manifest |

@@ -51,6 +51,8 @@ Claude agents steer around you.
 
 ## Status
 
+- 2026-12-22 16:07 Codex DONE. Guard replay and Qwen position trials completed, 55 input reports checked for output/Atlas-Run-Summary.json. Keep private and cloud defaults unchanged. The installed extractive private pipeline matched 34/37 and refused 27/30, with 19/24 supported and 7/16 declined on the bilingual guide set. The fourth pass with that reranker matched 34/37 and refused 26/30 but scored only 9/24 and 9/16 on the guide set. Cloud pilot and Windows launcher committed locally at 4d88c43 and c05a658. The final suite passed 596 Python tests in both environments, 70 isolated cloud tests, browser workflows and the staged CPU smoke. No live model endpoints, provisioning, real transactions or public rollout.
+
 - 2026-12-22 15:40 Codex infrastructure DONE on atlas-update-2026-12-22. PowerShell 7 launcher passed seven guard and preflight checks, including an uncheckpointed owner, and a live temporary /ready check. A separate disposable terminal session confirmed hidden owner prompts, loopback readiness and clean application shutdown on Ctrl+C. Neither test used the default database. Parent owns packaging and commits.
 
 - 2026-12-22 15:35 Codex infrastructure on atlas-update-2026-12-22. Owning start-atlas-cloud.ps1 and deploy/cloud/check-launcher.ps1. Checking foreground loopback launch, read-only preflight and owner setup gates on a disposable fixture only. No long jobs, model runs or default database access. Parent Codex owns integration, full-suite checks and commits.
