@@ -246,7 +246,7 @@ Run `.\.venv\Scripts\python.exe -m rag_agent.security.redteam` to compare both s
 
 The local multi-tenant pilot is a separate service. It reuses the document pipeline and keeps the original private library and settings separate. Use Python 3.14, one server process and an encrypted local volume. See [operator setup](docs/HANDOVER.md) for a fresh installation.
 
-On the prepared Windows workstation, run the following with PowerShell 7. Substitute the operator address and create the first owner only once. The password prompt is hidden.
+On the prepared Windows workstation, run `.\start-atlas-cloud.ps1 -OwnerEmail owner@example.org` in PowerShell 7 using your own email. The password prompt is hidden. On later starts run `.\start-atlas-cloud.ps1`. To use Python directly, substitute the operator address below and create the first owner only once.
 
 ```powershell
 $python = ".\output\venvs\cloud\Scripts\python.exe"

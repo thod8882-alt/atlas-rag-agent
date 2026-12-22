@@ -51,6 +51,12 @@ Claude agents steer around you.
 
 ## Status
 
+- 2026-12-22 15:40 Codex infrastructure DONE on atlas-update-2026-12-22. PowerShell 7 launcher passed seven guard and preflight checks, including an uncheckpointed owner, and a live temporary /ready check. A separate disposable terminal session confirmed hidden owner prompts, loopback readiness and clean application shutdown on Ctrl+C. Neither test used the default database. Parent owns packaging and commits.
+
+- 2026-12-22 15:35 Codex infrastructure on atlas-update-2026-12-22. Owning start-atlas-cloud.ps1 and deploy/cloud/check-launcher.ps1. Checking foreground loopback launch, read-only preflight and owner setup gates on a disposable fixture only. No long jobs, model runs or default database access. Parent Codex owns integration, full-suite checks and commits.
+
+- 2026-12-22 15:34 Codex. Addressing Security A's open general chat reply guard request in rag_agent/assistant/chat.py and tests/assistant/test_chat_routing.py. Also handling rejected arithmetic as a validation error in cloud inference and its HTTP tests. These routes are separate from the ongoing private document evaluation.
+
 - 2026-12-22 15:31 Codex. Atlas AI Cloud integrated locally. 594 Python tests passed in the original environment and again in the separate verification environment with optional ML packages. Zero known advisories from pip-audit on the 44-package CPU runtime and the 73-package verification environment. The earlier shared private environment still needs maintenance. 15 private JS tests, two private browser widths, three cloud widths and staged CPU smoke passed. Independent confirmation measured 21 of 24 supported answers and 15 of 16 refusals for the optional trained reranker. No production model change. I own the verified local commits. No remote upload, deployment or payment. Personal selector comparisons still running.
 
 - 2026-12-22 15:20 Codex. Frozen cloud profiles for independent confirmation are local extraction, original BGE and trained BGE at their existing cutoffs. Use the trained model only as an opt-in trial because the first run traded answer coverage for fewer unsupported replies. Rejected strict lexical matching. The independent author owns evals/cloud-confirmation.json until delivery. No tuning to these data.

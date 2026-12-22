@@ -60,6 +60,15 @@ class SmallTalkTests(TestCase):
         self.assertEqual((reply["mode"], reply["answer"]), ("general", "Hey! How can I help?"))
         converse.assert_called_once()
 
+    def test_general_reply_with_a_credential_is_never_displayed_or_saved(self) -> None:
+        token = "atlas_" + "x" * 43
+        with (patch.object(chat.gemini, "general_configured", return_value=True),
+              patch.object(chat.gemini, "converse", return_value="The code is " + token),
+              self.assertRaisesRegex(ValueError, "credential") as blocked):
+            chat.answer_question(self.library, "Explain this configuration", "general")
+        self.assertNotIn(token, str(blocked.exception))
+        self.assertFalse(self.library.list_chats())
+
     def test_a_greeting_with_a_question_is_a_question(self) -> None:
         for question in ("Hi, how do I stop the server?", "Thanks, and what is BM25?", "help me install BGE-M3",
                          "What is Atlas?", "ok so what does local-hybrid need"):

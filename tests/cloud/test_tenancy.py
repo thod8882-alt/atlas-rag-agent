@@ -227,6 +227,14 @@ class CloudCase(unittest.TestCase):
         self.assertGreaterEqual(c.get("/v1/workspace").status_code, 400)
         self.assertEqual(self.blue.get("/v1/workspace").status_code, 200)
 
+    def test_invalid_calculation_is_unbilled_and_releases_capacity(self):
+        for _ in range(3):
+            reply = self.red.post("/v1/ask", json={"question": "15/0"})
+            self.assertEqual(reply.status_code, 422)
+            self.assertNotIn("15/0", reply.text)
+        self.assertFalse(self.red.get("/v1/export").json()["usage_ledger"])
+        self.red.post("/v1/ask", json={"question": "5+2"}).raise_for_status()
+
     def test_invalid_files_and_org_deletion(self):
         for name in ["../../private.txt", "file.html", "demo.exe", "fake.pdf"]:
             self.assertIn(self.upload(self.red, "bad", name=name).status_code, (400, 415, 422))

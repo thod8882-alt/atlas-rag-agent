@@ -15,7 +15,11 @@ $python = ".\output\venvs\cloud\Scripts\python.exe"
 & $python -m pip check
 ```
 
-For the first run, substitute the operator’s email. Use a unique generated password of 12–128 characters. The console prompts twice with input hidden. Skip owner creation on subsequent starts.
+**First run on the prepared laptop.** Substitute the operator’s email and run `.\start-atlas-cloud.ps1 -OwnerEmail owner@example.org`. The console prompts twice with input hidden and then starts the local service. Use a unique generated password of 12–128 characters. On subsequent starts use `.\start-atlas-cloud.ps1`. Stop with Ctrl+C.
+
+The launcher supports `-CheckOnly` to verify an existing owner, the local database and the availability of the port. Use `-Database` to choose another local file or `-Port` to change the port. The launcher refuses to replace an existing owner. It prefers the cloud environment and warns if it has to use the original project environment.
+
+For direct Python operation, use the following commands instead. Skip owner creation on subsequent starts.
 
 ```powershell
 $python = ".\output\venvs\cloud\Scripts\python.exe"

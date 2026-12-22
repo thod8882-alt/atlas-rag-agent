@@ -219,6 +219,8 @@ def install_documents(app, database, identity, member, infer):
             answer = inference.infer(
                 q, docs, workflow, mode, config["context_limit"], prior.get("messages", [])
             )
+        except inference.InvalidCalculation:
+            raise HTTPException(422, "Invalid or out-of-range calculation.") from None
         except Exception:
             with database() as db:
                 if db.execute("SELECT 1 FROM orgs WHERE id=?", (org,)).fetchone():

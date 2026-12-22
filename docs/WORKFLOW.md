@@ -182,7 +182,7 @@ flowchart TD
 
 ### Check sensitive text
 
-Interactive chat and PC search check questions for recognizable credentials. When Atlas assembles document evidence, it also checks the candidate text and source labels for embedded instructions. By default, the [guard](../rag_agent/security/guard.py) checks normalized versions of the text and applies local rules. If the detector weights are present, a high score can also flag text containing a command. Setting `ATLAS_GUARD=off` restores the original pattern checks.
+Interactive chat and PC search check questions for recognizable credentials. General Chat also checks the provider’s reply before showing it or saving a turn. A blocked reply returns a generic warning. When Atlas assembles document evidence, it also checks the candidate text and source labels for embedded instructions. By default, the [guard](../rag_agent/security/guard.py) checks normalized versions of the text and applies local rules. If the detector weights are present, a high score can also flag text containing a command. Setting `ATLAS_GUARD=off` restores the original pattern checks.
 
 These checks can miss secrets or hide a useful passage. They do not remove text from the original file, library, source preview or saved conversation. Review sensitive documents before importing them and keep credentials out of prompts and command lines. For a local check without sending excerpts to a provider, use [`--stage offline --source local`](#use-the-terminal).
 

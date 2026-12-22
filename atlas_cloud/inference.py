@@ -23,6 +23,10 @@ from . import providers
 REFUSAL = "I couldn't verify that from the selected knowledge base."
 
 
+class InvalidCalculation(ValueError):
+    """A rejected numeric expression is a user input error."""
+
+
 def available() -> list[str]:
     return (
         ["auto", "extractive"]
@@ -112,8 +116,13 @@ def covers_request(question, quote):
 def infer(question, docs, workflow, provider, context_limit, history):
     # All agent workflows are finite read-only operations over this request's capabilities.
     # The only non-retrieval tool is the existing bounded arithmetic parser.
-    if workflow == "research" and (calculation := calculate(question)):
-        return Answer(str(calculation), [], "calculator")
+    if workflow == "research":
+        try:
+            calculation = calculate(question)
+        except ValueError:
+            raise InvalidCalculation from None
+        if calculation:
+            return Answer(str(calculation), [], "calculator")
     focus = standalone(question, history) if history else question
     if not safe_text(focus):
         return Answer(REFUSAL, [], "extractive", refused=True)

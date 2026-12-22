@@ -77,6 +77,8 @@ def general_reply(question: str, history: list[dict[str, Any]]) -> dict[str, Any
         answer = gemini.converse(question, history)
     except RuntimeError as exc:
         raise ValueError("Gemini could not answer. Try again or choose My files for document search.") from exc
+    if contains_secret(answer):
+        raise ValueError("This reply may contain a credential. Ask for an explanation without secret values.")
     return {"answer": answer, "sources": [], "mode": "general"}
 
 
