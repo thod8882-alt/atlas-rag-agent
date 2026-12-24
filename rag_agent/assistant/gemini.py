@@ -81,6 +81,10 @@ def _gemini_name() -> str:
     vertex = vertex_settings()
     if vertex:
         return "tuned Gemini (Vertex endpoint " + vertex[2].rsplit("/", 1)[-1] + ")"
+    return model_id()
+
+
+def model_id() -> str:
     model = os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
     if not re.fullmatch(r"gemini-[a-z0-9][a-z0-9.-]{0,79}", model):
         raise ValueError("Set GEMINI_MODEL to a Gemini model ID in .env.")
@@ -133,6 +137,20 @@ def converse(question: str, history: list[dict[str, Any]]) -> str:
     ), json_mode=False, general_chat=True)
 
 
+def chat_config(model: str) -> dict[str, Any]:
+    """Output and thinking limits for Chat, with or without tools."""
+    config: dict[str, Any] = {"maxOutputTokens": 2048}
+    if model in {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"}:
+        effort = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip().lower() or "medium"
+        if effort not in {"default", "minimal", "low", "medium", "high"}:
+            raise ValueError("Choose default, minimal, low, medium or high for GEMINI_THINKING_LEVEL.")
+        # The output limit includes thinking tokens. Keep document selection on its own budget.
+        config["maxOutputTokens"] = 8192
+        if effort != "default":
+            config["thinkingConfig"] = {"thinkingLevel": effort.upper()}
+    return config
+
+
 def _request(messages: list[tuple[str, str]], system: str, *, json_mode: bool, general_chat: bool = False) -> str:
     vertex = vertex_settings()
     key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -147,15 +165,7 @@ def _request(messages: list[tuple[str, str]], system: str, *, json_mode: bool, g
         return _vertex_request(messages, system, vertex, json_mode=json_mode, general_chat=general_chat)
     model = _gemini_name()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    config: dict[str, Any] = {"maxOutputTokens": 2048}
-    if general_chat and model in {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"}:
-        effort = os.getenv("GEMINI_THINKING_LEVEL", "medium").strip().lower() or "medium"
-        if effort not in {"default", "minimal", "low", "medium", "high"}:
-            raise ValueError("Choose default, minimal, low, medium or high for GEMINI_THINKING_LEVEL.")
-        # The output limit includes thinking tokens. Keep document selection on its own budget.
-        config["maxOutputTokens"] = 8192
-        if effort != "default":
-            config["thinkingConfig"] = {"thinkingLevel": effort.upper()}
+    config: dict[str, Any] = chat_config(model) if general_chat else {"maxOutputTokens": 2048}
     payload: dict[str, Any] = {
         "contents": [{"role": role, "parts": [{"text": text}]} for role, text in messages],
         "generationConfig": config,

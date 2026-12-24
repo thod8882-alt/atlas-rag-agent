@@ -133,6 +133,10 @@ def main() -> int:
             if args.source == "general":
                 mode = ("General chat sends your question and up to three recent turns to Gemini."
                         if gemini.general_configured() else "General chat needs Gemini. Calculations work offline.")
+                from rag_agent.harness import loop, tools
+                if loop.enabled():
+                    mode += (" Tool results and passages from your files are sent too." if tools.files_allowed()
+                             else " Tool results are sent too. Your files are not.")
             else:
                 mode = {
                     "gemini": "Questions and relevant passages go to Gemini.",

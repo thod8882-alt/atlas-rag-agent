@@ -190,6 +190,7 @@ function syncControls() {
     remaining <= 100 ? remaining + ' left' : 'Shift + Enter for a new line';
   for (const el of byId('chats').querySelectorAll('button')) el.disabled = busy;
   for (const el of document.querySelectorAll('.remove')) el.disabled = busy || uploading;
+  for (const el of thread.querySelectorAll('.proposal .actions button')) el.disabled = busy || uploading;
   byId('useLibrary').disabled = uploading || !state.documents.length;
 }
 
@@ -278,7 +279,10 @@ function renderSource() {
     extractive: 'Atlas answers locally. Check the cited text.',
   };
   byId('privacy').textContent = general ? (state.ready ?
-    'Gemini receives your question and up to three recent exchanges from this chat. Files and saved notes stay separate.' :
+    'Gemini receives your question and up to three recent exchanges from this chat. ' + ({
+      on: 'It also gets short copies of earlier questions, tool results and your Chat memories. Files stay separate.',
+      files: 'It can also search and read your Atlas files, and receives the passages it uses, plus your Chat memories.',
+    }[state.chat_tools] || 'Files and saved notes stay separate.') :
     state.demo ? 'Chat with Gemini isn\u2019t available in this public demo. Calculations work; choose My files for the guides.' :
     'Set GEMINI_API_KEY in .env and restart Atlas for general chat. Calculations work offline.') :
     state.demo ? 'Public demo: answers come only from the bundled guides. Chats stay in this browser tab and are never saved.' :
@@ -506,7 +510,64 @@ function formatAnswer(text, sources) {
   return out;
 }
 
-function message({role, content, sources = [], mode, elapsed, confidence, checks, agent, turn: savedTurn}) {
+// Chat can only propose. Show exactly what would be saved, as plain text.
+function proposalCard(item) {
+  const card = node('section', 'proposal');
+  const isFile = item.kind === 'file';
+  card.setAttribute('aria-label', isFile ? 'Proposed file ' + item.title : 'Proposed memory');
+  card.append(node('span', 'eyebrow', isFile ? 'Create file' : 'Remember in Chat'));
+  if (isFile) card.append(node('strong', '', item.title));
+  const body = node('pre', '', item.body);
+  body.tabIndex = 0;
+  body.setAttribute('role', 'region');
+  body.setAttribute('aria-label', 'Exact content to save');
+  card.append(body);
+  if (item.sources?.length) {
+    const read = node('p', 'proposal-note', 'Atlas had read these files. Check that this is what you want: ');
+    for (const name of item.sources) read.append(citation(name));
+    card.append(read);
+  }
+  const status = node('p', 'proposal-note');
+  status.tabIndex = -1;
+  const choices = node('div', 'actions');
+  const done = () => {
+    status.textContent = item.status === 'discarded' ? 'Discarded. Nothing was saved.' :
+      isFile ? 'Saved to your library.' : 'Saved. You can delete it under More, then Memory.';
+    choices.replaceChildren();
+  };
+  const decide = async choice => {
+    if (busy || uploading) return;
+    busy = true;
+    syncControls();
+    status.textContent = '';
+    status.classList.remove('error');
+    try {
+      item.status = (await api('actions/' + encodeURIComponent(item.id) + '/' + choice, 'POST', {})).status;
+      done();
+      status.focus();
+    } catch (err) {
+      status.textContent = err.message;
+      status.classList.add('error');
+    } finally {
+      busy = false;
+      syncControls();
+    }
+    if (isFile && item.status === 'approved') {
+      try { await refresh(); } catch { toast('Reload to refresh the library.'); }
+    }
+  };
+  if (item.status === 'pending') {
+    for (const [word, choice, style] of [['Approve', 'approve', 'primary'], ['Discard', 'discard', '']]) {
+      const control = button(word + ': ' + (isFile ? item.title : 'memory'), () => decide(choice), style);
+      control.append(word);
+      choices.append(control);
+    }
+  } else done();
+  card.append(status, choices);
+  return card;
+}
+
+function message({role, content, sources = [], mode, elapsed, confidence, checks, agent, actions = [], turn: savedTurn}) {
   const article = node('article', 'message');
   if (role === 'user') {
     article.setAttribute('aria-label', 'You');
@@ -522,6 +583,7 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
     for (const name of new Set(sources)) links.append(citation(name));
     article.append(links);
   }
+  for (const item of actions) article.append(proposalCard(item));
   const meta = node('div', 'meta');
   const copy = button('Copy answer', async () => {
     try {
@@ -538,7 +600,7 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
   // The public demo keeps no feedback.
   if (state.demo) meta.append(copy); else meta.append(copy, rate);
   // Keep the footer short. Technical details stay one hover or focus away.
-  const modes = {general: 'Chat', calculator: 'Calculated', verified: 'Verified quotes',
+  const modes = {general: 'Chat', agent: 'Chat with tools', calculator: 'Calculated', verified: 'Verified quotes',
     extractive: 'Local answer', fallback: 'Local answer · Quote selector unavailable'};
   const details = [];
   if (Number.isFinite(elapsed)) details.push(elapsed < 0.1 ? '<0.1 s' : elapsed.toFixed(1) + ' s');
@@ -571,6 +633,19 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
       ' · Model calls ' + agent.model_calls));
     article.append(trace);
   }
+  if (agent?.tools?.length) {
+    const trace = node('details', 'agent-trace');
+    trace.append(node('summary', '', 'How Atlas answered'));
+    const names = {calculate: 'Calculated', forecast: 'Made a forecast', lookup_reference: 'Checked the reference library',
+      search_files: 'Searched your files', list_files: 'Listed your files', open_file: 'Opened a file',
+      save_memory: 'Suggested a memory', create_file: 'Suggested a file',
+      unknown: 'Asked for an unavailable tool'};
+    const notes = {done: '', proposed: ' (needs your approval)', failed: ' (no usable result)', refused: ' (not run)'};
+    agent.tools.forEach((item, index) => trace.append(
+      node('p', '', (index + 1) + '. ' + (names[item.tool] || item.tool) + (notes[item.status] ?? ''))));
+    trace.append(node('p', '', 'Rounds with Gemini ' + agent.model_calls));
+    article.append(trace);
+  }
   if (mode) {
     const label = node('span', 'mode', modes[mode] || mode);
     if (details.length) {
@@ -589,6 +664,10 @@ const STAGES = {
   warming: 'Loading search models. Only the first question after a restart waits for this…',
   searching: 'Searching…', ranking: 'Ranking passages…', grading: 'Checking relevance…', answering: 'Choosing quotes…',
   checking: 'Checking citations…',
+  thinking: 'Thinking…', tool_calculate: 'Calculating…', tool_forecast: 'Forecasting…',
+  tool_lookup_reference: 'Checking the reference library…', tool_search_files: 'Searching your files…',
+  tool_list_files: 'Listing your files…', tool_open_file: 'Opening a file…',
+  tool_save_memory: 'Preparing a memory for your approval…', tool_create_file: 'Preparing a file for your approval…',
 };
 
 function stopAnswer() {
@@ -1073,10 +1152,14 @@ const noteScope = byId('noteScope');
 async function showNotes(status = '') {
   const list = byId('notes');
   list.replaceChildren();
+  byId('memoryInfo').textContent = noteScope.value === 'general' ?
+    'When Chat tools are on, Atlas may send these notes to Gemini with your Chat questions. Delete a note to stop using it.' :
+    'Only Advanced and Neural search use matching notes from the selected source. Notes stay on this device. Delete a note to stop using it.';
   showMessage('memoryStatus', 'Loading notes…');
   try {
     const data = await api('memory');
     const notes = data.notes.filter(item => item.source === noteScope.value);
+    list.replaceChildren();
     showMessage('memoryStatus', status);
     byId('noteHeading').textContent = 'Saved notes (' + notes.length + '/50)';
     if (!notes.length) list.append(node('p', 'empty', 'No notes saved for this source.'));
@@ -1096,7 +1179,7 @@ async function showNotes(status = '') {
 
 byId('openMemory').onclick = () => {
   closeMobileNav();
-  noteScope.value = source.value === 'general' ? 'local' : source.value;
+  noteScope.value = source.value;
   note.value = '';
   byId('memory').showModal();
   showNotes();

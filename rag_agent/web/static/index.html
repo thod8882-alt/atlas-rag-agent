@@ -151,7 +151,8 @@
     <p id="memoryInfo">Only Advanced and Neural search use matching notes from the selected source. Notes stay on this device. Delete a note to stop using it.</p>
     <form id="memoryForm">
       <label for="noteScope">Use in</label>
-      <select id="noteScope">
+      <select id="noteScope" aria-describedby="memoryInfo">
+        <option value="general">Chat</option>
         <option value="local">My files</option>
         <option value="web">LangChain</option>
       </select>

@@ -44,7 +44,7 @@ PUBLIC_SOURCES: dict[str, str] = {
 }
 ALLOWED_COMMANDS = frozenset({"help", "atlas"})
 # Routes anonymous visitors may never reach. Matched on the path, before any parsing.
-BLOCKED_PREFIXES = ("/api/pc/", "/api/feedback", "/api/memory", "/api/review", "/api/metrics")
+BLOCKED_PREFIXES = ("/api/pc/", "/api/feedback", "/api/memory", "/api/review", "/api/metrics", "/api/actions")
 SESSION_HEADER = "x-atlas-session"
 UNAVAILABLE = "This isn't available in the public demo."
 current_session: ContextVar[str | None] = ContextVar("atlas_demo_session", default=None)

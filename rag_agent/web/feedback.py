@@ -31,7 +31,7 @@ class Feedback(BaseModel):
 
 class Note(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    source: Literal["local", "web"]
+    source: Literal["general", "local", "web"]
     text: str = Field(min_length=1, max_length=400)
 
 
@@ -55,6 +55,19 @@ def _db(store: Library) -> Generator[sqlite3.Connection, None, None]:
         """)
         with conn:
             yield conn
+
+
+def save_note(db: sqlite3.Connection, source: str, text: str) -> str:
+    """Add one note inside the caller's transaction."""
+    count = db.execute("SELECT count(*) FROM memory_notes WHERE source=?", (source,))
+    if count.fetchone()[0] >= 50:
+        raise HTTPException(400, "Remove a note first. Each collection supports 50 notes.")
+    key = uuid4().hex
+    try:
+        db.execute("INSERT INTO memory_notes VALUES (?, ?, ?)", (key, source, text))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "This note is already saved.") from None
+    return key
 
 
 def _local_choices(store: Library) -> list[str]:
@@ -292,15 +305,7 @@ def register_feedback(app: FastAPI, store: Library) -> None:
             raise HTTPException(400, "Enter a text note.")
         with _db(store) as db:
             db.execute("BEGIN IMMEDIATE")
-            count = db.execute("SELECT count(*) FROM memory_notes WHERE source=?", (note.source,))
-            if count.fetchone()[0] >= 50:
-                raise HTTPException(400, "Remove a note first. Each collection supports 50 notes.")
-            key = uuid4().hex
-            try:
-                db.execute("INSERT INTO memory_notes VALUES (?, ?, ?)", (key, note.source, note.text))
-            except sqlite3.IntegrityError:
-                raise HTTPException(409, "This note is already saved.") from None
-            return {"id": key}
+            return {"id": save_note(db, note.source, note.text)}
 
     @app.delete("/api/memory/{key}")
     def forget(key: str) -> dict[str, bool]:

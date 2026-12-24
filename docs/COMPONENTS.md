@@ -182,7 +182,8 @@ The worker keeps one version per file path in `atlas-shell-v1` and removes older
 | POST | `/api/feedback/{key}/approve` | Approves an unchanged, searchable local source correction |
 | DELETE | `/api/feedback/{key}` | Removes the current review |
 | GET | `/api/memory` | Saved notes, newest first |
-| POST | `/api/memory` | `source` of `local` or `web` and a `text` note. Returns its ID. |
+| POST | `/api/actions/{id}/approve` or `/discard` | Decides a [Chat proposal](HARNESS.md#saving-with-approval) once |
+| POST | `/api/memory` | `source` of `general`, `local` or `web` and a `text` note. Returns its ID. |
 | DELETE | `/api/memory/{key}` | Removes a note |
 
 ### Private PC requests

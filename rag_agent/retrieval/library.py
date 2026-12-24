@@ -288,24 +288,29 @@ class Library:
         return row["body"]
 
     def upload(self, name: str, content: bytes) -> dict[str, Any]:
+        with self._connect() as db:
+            # Serialize quota checks with inserts so parallel uploads cannot exceed the limit.
+            return self.insert_upload(db, name, content)
+
+    def insert_upload(self, db: sqlite3.Connection, name: str, content: bytes) -> dict[str, Any]:
+        """Add a document in the caller's transaction, starting one if needed."""
         key = _name_key(name)
         if key in self._builtins():
             raise ValueError("A built-in document already uses that filename.")
         text, kind = _extract(name, content)
         doc_id = uuid4().hex
-        with self._connect() as db:
-            # Serialize quota checks with inserts so parallel uploads cannot exceed the limit.
+        if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
-            used = db.execute("SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM uploads").fetchone()[0]
-            if used + len(text.encode("utf-8")) > MAX_LIBRARY_BYTES:
-                raise ValueError("The uploaded library is limited to 1 MiB of extracted text.")
-            try:
-                db.execute(
-                    "INSERT INTO uploads(id, name, name_key, size, body, kind) VALUES (?, ?, ?, ?, ?, ?)",
-                    (doc_id, name, key, len(content), text, kind),
-                )
-            except sqlite3.IntegrityError as exc:
-                raise ValueError("That filename already exists. Delete the old upload or rename this file.") from exc
+        used = db.execute("SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM uploads").fetchone()[0]
+        if used + len(text.encode("utf-8")) > MAX_LIBRARY_BYTES:
+            raise ValueError("The uploaded library is limited to 1 MiB of extracted text.")
+        try:
+            db.execute(
+                "INSERT INTO uploads(id, name, name_key, size, body, kind) VALUES (?, ?, ?, ?, ?, ?)",
+                (doc_id, name, key, len(content), text, kind),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("That filename already exists. Delete the old upload or rename this file.") from exc
         return {"id": doc_id, "name": name, "size": len(content), "removable": True, "kind": kind}
 
     def delete_document(self, id: str) -> bool:

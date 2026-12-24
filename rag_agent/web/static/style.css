@@ -315,5 +315,14 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
 .agent-trace summary {cursor:pointer; width:fit-content; color:var(--jade); font-weight:600}
 .agent-trace p {border-left:2px solid var(--line); margin-top:6px; padding-left:12px}
 
+.proposal {margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:9px; background:var(--side)}
+.proposal strong {display:block; overflow-wrap:anywhere}
+.proposal pre {max-height:260px; margin:10px 0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.5}
+.proposal .actions {margin-top:10px}
+.proposal .actions:empty {display:none}
+.proposal-note {margin-top:8px; font-size:14px; line-height:1.5; color:var(--muted)}
+.proposal-note.error {color:var(--red)}
+.proposal-note:empty {display:none}
+
 /* Public demo (ATLAS_DEMO=1) */
 .demo-note {margin:0 0 10px; padding:7px 11px; border-radius:9px; background:var(--mist); color:var(--ink); font-size:12.5px; line-height:1.45; text-align:center}

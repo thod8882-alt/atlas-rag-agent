@@ -29,6 +29,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from rag_agent.assistant import gemini
 from rag_agent.assistant.chat import answer_question, invalidate_local_index
+from rag_agent.harness import actions
 from rag_agent.config import LOCAL_EMBEDDING_MODEL
 from rag_agent.retrieval.library import MAX_UPLOAD_BYTES, Library
 from rag_agent.retrieval.knowledge import sync
@@ -382,11 +383,13 @@ def create_app(library: Library | None = None, *, pc: PCIndex | None = None,
 
     @app.get("/api/state")
     def state() -> dict[str, Any]:
+        from rag_agent.harness.tools import chat_tools
         from rag_agent.ranking.neural import readiness
         advanced, neural = readiness()
         return {
             "csrf": csrf,
             "ready": gemini.general_configured(),
+            "chat_tools": chat_tools(),
             "document_model": gemini.document_model(),
             "model": gemini.model_name(),
             "trained_ready": trained_ready(),
@@ -409,7 +412,11 @@ def create_app(library: Library | None = None, *, pc: PCIndex | None = None,
     def chat(chat_id: str) -> dict[str, Any]:
         for row in store.list_chats():
             if row["id"] == chat_id:
-                return {"source": row["source"], "messages": store.history(chat_id)}
+                messages = store.history(chat_id)
+                for turn, items in actions.listing(store, chat_id).items():
+                    if turn * 2 <= len(messages):
+                        messages[turn * 2 - 1]["actions"] = items
+                return {"source": row["source"], "messages": messages}
         raise HTTPException(404, "Chat not found.")
 
     @app.delete("/api/chats/{chat_id}")
@@ -417,6 +424,19 @@ def create_app(library: Library | None = None, *, pc: PCIndex | None = None,
         if not store.delete_chat(chat_id):
             raise HTTPException(404, "Chat not found.")
         return {"ok": True}
+
+    @app.post("/api/actions/{key}/{choice}")
+    def decide_action(key: str, choice: Literal["approve", "discard"]) -> dict[str, Any]:
+        """The only route that carries out something Chat proposed."""
+        try:
+            item = actions.decide(store, key, choice == "approve")
+        except actions.Decided as exc:
+            raise HTTPException(409, str(exc)) from None
+        if item is None:
+            raise HTTPException(404, "This proposal no longer exists.")
+        if item["kind"] == "file" and item["status"] == "approved":
+            invalidate_local_index(store)
+        return item
 
     @app.get("/api/source")
     def source(name: str) -> dict[str, str]:
