@@ -311,5 +311,9 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
   *,*:before {animation:none!important; transition:none!important}
 }
 
+.agent-trace {margin-top:12px; font-size:14px; line-height:1.55; color:var(--muted)}
+.agent-trace summary {cursor:pointer; width:fit-content; color:var(--jade); font-weight:600}
+.agent-trace p {border-left:2px solid var(--line); margin-top:6px; padding-left:12px}
+
 /* Public demo (ATLAS_DEMO=1) */
 .demo-note {margin:0 0 10px; padding:7px 11px; border-radius:9px; background:var(--mist); color:var(--ink); font-size:12.5px; line-height:1.45; text-align:center}

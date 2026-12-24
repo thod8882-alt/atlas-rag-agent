@@ -2,6 +2,7 @@
 
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -12,6 +13,7 @@ from rag_agent.assistant.followup import small_talk
 from rag_agent.config import LOCAL_EMBEDDING_MODEL
 from rag_agent.retrieval.advanced_search import semantic_chunk
 from rag_agent.retrieval.evidence import contains_secret
+from rag_agent.retrieval.hierarchy import AgentIndex, AgentSource
 from rag_agent.retrieval.indexing import build_vector_store, load_web_docs, split_docs
 from rag_agent.retrieval.library import Library
 from rag_agent.ranking.neural import MODES
@@ -84,7 +86,7 @@ def general_reply(question: str, history: list[dict[str, Any]]) -> dict[str, Any
 
 def answer_question(
     library: Library, question: str, source: str, chat_id: str | None = None,
-    *, search_mode: str | None = None,
+    *, search_mode: str | None = None, progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     start = perf_counter()
     question = question.strip()
@@ -121,12 +123,18 @@ def answer_question(
         model = "none"
     else:
         path = index_path(library, source)
-        docs = library.documents() if source == "local" else load_web_docs()
-        if not docs:
-            raise ValueError("Add a document before asking a question.")
         advanced = model in MODES
-        chunks = semantic_chunk(docs) if advanced else split_docs(docs)
-        store = build_vector_store(chunks, cache_file=path, model=model)
+
+        def load() -> AgentIndex:
+            docs = library.documents() if source == "local" else load_web_docs()
+            if not docs:
+                raise ValueError("Add a document before asking a question.")
+            chunks = semantic_chunk(docs) if advanced else split_docs(docs)
+            index = build_vector_store(chunks, cache_file=path, model=model, agentic=True)
+            assert isinstance(index, AgentIndex)
+            return index
+
         notes = memory_context(library, question, source) if advanced else []
-        reply = respond(store, question, history=history, notes=notes, offline=not gemini.configured())
+        reply = respond(AgentSource(load), question, history=history, notes=notes,
+                        offline=not gemini.configured(), progress=progress)
     return save_reply(reply, model)

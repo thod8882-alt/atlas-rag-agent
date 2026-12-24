@@ -1,5 +1,6 @@
 """Command-line checkpoints. Run python main.py --help."""
 import argparse
+import json
 import importlib.util
 import os
 import sys
@@ -11,7 +12,7 @@ DEFAULT_QUESTION = "Which file formats does Atlas support?"
 
 def doctor() -> int:
     print("Python:", sys.version.split()[0])
-    modules = ["dotenv", "langchain_core", "langchain_text_splitters", "requests",
+    modules = ["dotenv", "langgraph", "langchain_core", "langchain_text_splitters", "requests",
                "numpy", "pypdf", "fastapi", "uvicorn", "python_multipart"]
     missing = [name for name in modules if importlib.util.find_spec(name) is None]
     if missing:
@@ -64,6 +65,7 @@ def main() -> int:
                         default="check")
     parser.add_argument("--source", choices=["general", "local", "web"])
     parser.add_argument("--question", default=None)
+    parser.add_argument("--trace", action="store_true", help="Print document agent actions and counts.")
     parser.add_argument("--no-rerank", action="store_true", help="Use the original retrieval order for this run.")
     parser.add_argument("--embedding", choices=[
         "local-tfidf", "local-semantic", "local-hybrid", "local-bm25", "local-trained",
@@ -153,6 +155,8 @@ def main() -> int:
                 except (ValueError, RuntimeError) as exc:
                     print(exc, file=sys.stderr)
                     continue
+                if args.trace and "agent" in reply:
+                    print(json.dumps(reply["agent"]))
                 chat_id = reply["chat_id"]
                 print(f"Atlas ({reply['mode']}, {reply['elapsed']}s)> {reply['answer']}")
             return 0
@@ -176,7 +180,8 @@ def main() -> int:
             print("First chunk size:", len(chunks[0].page_content))
             return 0
         cache = ROOT / "output" / f"cli-{args.source}.npz"
-        store = build_vector_store(chunks, cache_file=cache, model=model)
+        store = build_vector_store(chunks, cache_file=cache, model=model,
+                                   agentic=args.stage in {"agent", "offline"})
         if args.stage == "index":
             print("Vector store reused." if getattr(store, "cache_hit", False) else "Vector store initialized.")
             return 0
@@ -190,6 +195,8 @@ def main() -> int:
         from rag_agent.assistant.coordinator import respond
         offline = args.stage == "offline" or not gemini.configured()
         reply = respond(store, question, offline=offline)
+        if args.trace and "agent" in reply:
+            print(json.dumps(reply["agent"]))
         if reply["mode"] == "fallback":
             print("Quote selection failed. Using local evidence.", file=sys.stderr)
         print(reply["answer"])

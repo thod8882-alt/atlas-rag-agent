@@ -506,7 +506,7 @@ function formatAnswer(text, sources) {
   return out;
 }
 
-function message({role, content, sources = [], mode, elapsed, confidence, checks, turn: savedTurn}) {
+function message({role, content, sources = [], mode, elapsed, confidence, checks, agent, turn: savedTurn}) {
   const article = node('article', 'message');
   if (role === 'user') {
     article.setAttribute('aria-label', 'You');
@@ -545,6 +545,32 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
   if (Number.isFinite(confidence)) details.push('Retrieval score ' + percent(confidence));
   if (checks) details.push('Citation checks: ' + checks.accepted + ' accepted, ' + checks.rejected + ' rejected');
   if (checks?.recovered) details.push('Recovered by graph search');
+  if (agent?.parts) {
+    const trace = node('details', 'agent-trace');
+    trace.append(node('summary', '', 'How Atlas answered'));
+    const names = {
+      resolve: 'Resolved a follow-up', resume: 'Used your clarification', calculate: 'Calculated locally',
+      search: 'Searched passages', graph_search: 'Searched related concepts', clarify: 'Asked for details',
+      read_parent: 'Read surrounding text', compress: 'Kept strongest passages', rewrite: 'Refined search',
+      grade: 'Checked relevance', filtered: 'Dropped weak matches', fusion: 'Combined keyword and excerpt searches',
+      model_search: 'Model requested another search', abstain: 'Insufficient evidence',
+      conflict: 'Found conflicting sources', verify: 'Checked quotes', local_fallback: 'Used local fallback',
+    };
+    for (const item of agent.parts) {
+      trace.append(node('p', '', item.part + '. ' + item.steps.map(step => names[step] || step).join(' → ')));
+    }
+    const totals = agent.parts.reduce((t, item) => {
+      t.searches += item.searches;
+      t.parents += item.parents;
+      t.retained += item.retained;
+      t.filtered += (item.grades?.partial || 0) + (item.grades?.unrelated || 0);
+      return t;
+    }, {searches: 0, parents: 0, retained: 0, filtered: 0});
+    trace.append(node('p', '', 'Search rounds ' + totals.searches + ' · Passages read ' + totals.parents +
+      ' · Weak matches removed ' + totals.filtered + ' · Kept ' + totals.retained +
+      ' · Model calls ' + agent.model_calls));
+    article.append(trace);
+  }
   if (mode) {
     const label = node('span', 'mode', modes[mode] || mode);
     if (details.length) {
@@ -559,8 +585,9 @@ function message({role, content, sources = [], mode, elapsed, confidence, checks
 
 // What the pending reply says at each stage the server reports.
 const STAGES = {
+  planning: 'Planning the search…', indexing: 'Preparing the document index…', retrying: 'Checking another search…',
   warming: 'Loading search models. Only the first question after a restart waits for this…',
-  searching: 'Searching…', ranking: 'Ranking passages…', answering: 'Choosing quotes…',
+  searching: 'Searching…', ranking: 'Ranking passages…', grading: 'Checking relevance…', answering: 'Choosing quotes…',
   checking: 'Checking citations…',
 };
 

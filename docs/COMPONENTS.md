@@ -27,7 +27,11 @@ The [rag_agent package](../rag_agent/) groups application code by responsibility
 | [assistant/chat.py](../rag_agent/assistant/chat.py) | `answer_question` validates chat scope, routes commands and local small talk, provides history and saves successful replies. `general_reply` tries local arithmetic before asking Gemini. |
 | [assistant/followup.py](../rag_agent/assistant/followup.py) | Resolves pronouns and incomplete follow-ups from at most six recent messages. It skips commands, small talk and explicit refusals. The expanded query stays in local search and evidence checks. |
 | [assistant/commands.py](../rag_agent/assistant/commands.py) | Recognizes [slash commands](WORKFLOW.md#use-document-commands), restricts tools by source and chooses a research index. |
-| [assistant/coordinator.py](../rag_agent/assistant/coordinator.py) | `respond` splits questions, resolves follow-ups, looks up each part and coordinates quote selection. `covered` tests whether another part’s evidence can answer an unresolved question before [assembling the reply](WORKFLOW.md#combine-multipart-answers). |
+| [assistant/agent.py](../rag_agent/assistant/agent.py) | Runs the [LangGraph workflow](WORKFLOW.md#verify-an-answer), dispatches parallel tasks, validates search requests and limits retries. |
+| [assistant/grading.py](../rag_agent/assistant/grading.py) | Grades each candidate locally and keeps related evidence for the answer model. The trace counts relevant, partial and unrelated passages. |
+| [assistant/memory.py](../rag_agent/assistant/memory.py) | Resolves missing subjects using the current chat and resumes a paused question after clarification. |
+| [retrieval/hierarchy.py](../rag_agent/retrieval/hierarchy.py) | Maps excerpts back to the original passages and combines local retry rankings with BM25 by passage ID. |
+| [assistant/coordinator.py](../rag_agent/assistant/coordinator.py) | `respond` routes document questions to the agent. Shared helpers split questions, select quotes and assemble cited answers. `covered` tests whether another part’s evidence can answer an unresolved question before [assembling the reply](WORKFLOW.md#combine-multipart-answers). |
 | [assistant/gemini.py](../rag_agent/assistant/gemini.py) | `converse` handles general chat. `generate` requests quote selections from Gemini, Vertex AI or an optional local Qwen export. The coordinator verifies returned evidence. |
 | [llm/local.py](../rag_agent/llm/local.py) | Validates the training and validation files, formats prompts, runs the exported Qwen3-0.6B selector with `onnxruntime-genai` and scores its quotes. At inference, prompts are limited to 3,072 tokens and generation defaults to 512 new tokens. |
 | [model_release.py](../rag_agent/model_release.py) | Writes complete JSON reports through a temporary file. Builds a model beside its destination, swaps it in after validation and restores the previous directory if the swap fails. |
@@ -151,6 +155,9 @@ Send `Content-Type: application/json`, `Accept: application/x-ndjson` and the us
 | --- | --- |
 | `warming` | Optional. Wait for startup preparation. |
 | `working` | Show progress while Atlas prepares the reply. The server can forward additional stages if the answer function provides them. |
+| `planning`, `indexing` | Interpret the question and prepare the collection if needed. |
+| `searching`, `ranking`, `grading`, `retrying` | Find excerpts, check their parent passages and repeat a search if needed. These stages can recur for different parts. |
+| `answering`, `checking` | Request a model decision when enabled and verify the result. Document replies can include `result.agent` with step names, search and passage counts by part, and the total number of answer-model calls. |
 | `done` | Display the complete `result` object, including the saved chat ID and turn. |
 | `error` | Read `status` and `detail` from the event. The HTTP response may already have status 200. |
 

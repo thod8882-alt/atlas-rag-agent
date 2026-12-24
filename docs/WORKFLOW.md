@@ -97,9 +97,9 @@ Suppose you choose **My files** and ask which formats Atlas supports. The browse
 2. [answer_question](../rag_agent/assistant/chat.py) trims the question, checks for 1–2,000 characters and recognizable credentials, then confirms that an existing `chat_id` belongs to this source. Recognized commands take priority. In a document conversation or **Chat** without Gemini, recognized greetings, thanks and other small talk get a short local reply in English or Vietnamese. These turns use `mode: smalltalk` and skip document retrieval.
 3. For ordinary questions it reads the conversation, excluding previous turns that began with `/`. The next step depends on the source.
    - **Chat** tries the [calculator](../rag_agent/tools/calculator.py) first. Otherwise [Gemini](../rag_agent/assistant/gemini.py) receives the current prompt and up to six previous messages, each previous message capped at 4,000 characters. A missing provider or failed generation yields an error. General replies have no document citations.
-   - **My files** and **LangChain** build the [selected index](#build-the-document-index) and run [evidence selection](#verify-an-answer). For this example, the answer should be checked against the source named in the result, such as [the bundled help guide](../data/Atlas/atlas-help.md).
+   - **My files** and **LangChain** run the [document agent](#verify-an-answer). It loads the [selected index](#build-the-document-index) when a part needs a search. For this example, the answer should be checked against the source named in the result, such as [the bundled help guide](../data/Atlas/atlas-help.md).
 4. [Library.save_numbered_turn](../rag_agent/retrieval/library.py) creates or updates the source-specific chat. A single SQLite transaction saves the question, answer and sources and assigns the one-based `turn`. Feedback uses that number so two browser tabs cannot mistake one another’s replies. New titles use up to 80 characters from the first question.
-5. The response includes `answer`, `sources`, `chat_id`, `turn`, `mode`, `search` and `elapsed` in seconds. Document replies can also include `checks` and a nullable `confidence`. The browser displays citations and refreshes state. Reopening a saved chat reconstructs the message text and citations. Timing and checks belong to the original response.
+5. The response includes `answer`, `sources`, `chat_id`, `turn`, `mode`, `search` and `elapsed` in seconds. Document replies can also include `checks`, a nullable `confidence` and an `agent` trace. Expand **How Atlas answered** to inspect that trace on a new reply. The browser displays citations and refreshes state. Reopening a saved chat reconstructs the message text and citations. Timing, checks and the trace belong to the original response.
 
 **Checking a citation.** A local citation opens the current extracted text through `/api/source`. A guide citation opens its HTTPS page. Changes to a file can make an old quote differ from today's preview. PC citations open the excerpts returned with that answer.
 
@@ -144,41 +144,45 @@ Atlas sends batches of up to 40 public item IDs with English and Vietnamese labe
 
 ## Verify an answer
 
-[The coordinator](../rag_agent/assistant/coordinator.py) splits a document question into one to four parts using punctuation, line breaks and selected English and Vietnamese phrases. For example, “Where is the workshop, and can I park there?” asks two questions. Each part keeps its own query, candidates, quotes and checks. Independent lookups can run concurrently in up to four threads.
+Atlas uses a [LangGraph document agent](../rag_agent/assistant/agent.py) in **My files**, **LangChain** and the document CLI. Its design draws on [Agentic RAG for Dummies](https://github.com/GiovanniPasq/agentic-rag-for-dummies) and the grading and adaptive retrieval workflow in [arXiv Paper Curator](https://github.com/jamwithai/arxiv-paper-curator). The graph can change the search after reading the results. A retry repeats only the affected part and preserves the others.
 
 ```mermaid
 flowchart TD
-    Q["Question part"] --> Query["Resolve follow-up locally"]
-    Query --> Calc{"Calculation?"}
-    Calc -->|Yes| Math["Compute locally"]
-    Calc -->|No| Rank["Search, rerank and filter"]
-    Rank --> State{"Usable evidence?"}
-    State -->|Conflict| Pair["Show both sources"]
-    State -->|Ambiguous| No["Decline or clarify"]
-    State -->|Missing| Shared{"Another part's quote answers it?"}
-    State -->|Yes| Provider{"Quote selector enabled?"}
-    Provider -->|Yes| Select["Request numbered quotes from Gemini or Qwen"]
-    Provider -->|No| Extract["Select locally"]
-    Select -->|Provider failure| Extract
-    Select -->|Response| Check["Verify exact spans and fields"]
-    Extract --> Check
-    Check -->|Supported| Cite["Group quotes and cite sources"]
-    Check -->|Unsupported| Shared
-    Shared -->|Yes| Once["Keep shared evidence once"]
-    Shared -->|No| No
-    Math --> Out["Assemble ordered answer"]
-    Pair --> Out
+    Q[Read the question and local chat context] --> Plan[Plan up to four parallel tasks]
+    Plan --> Task{What does each task need?}
+    Task -->|Missing subject| Clarify[Ask for clarification]
+    Task -->|Arithmetic| Math[Calculate locally]
+    Task -->|Documents| Search[Search child excerpts]
+    Search --> Read[Open parent passages and filter evidence]
+    Read --> Grade[Grade passages against the question]
+    Grade --> Route{What did Atlas find?}
+    Route -->|Conflicting claims| Pair[Show both sources]
+    Route -->|Weak match and retry available| Revise[Rewrite and combine rankings or try related concepts]
+    Revise --> Search
+    Route -->|Candidates| Select[Review evidence across tasks]
+    Select -->|Gemini requests another search| Search
+    Select -->|Gemini needs a detail| Clarify
+    Select -->|Proposed quotes| Check[Verify wording and requested facts]
+    Route -->|No match| Missing[Check shared evidence or abstain]
+    Check -->|Unsupported| Missing
+    Check -->|Supported| Cite[Attach source names]
+    Math --> Out[Combine results in question order]
     Cite --> Out
-    Once --> Out
-    No --> Out
+    Missing --> Out
+    Pair --> Out
+    Clarify --> Out
 ```
 
 ### From question to candidate passages
 
-- On a follow-up such as “When does it open?”, Atlas looks for the subject in the last six messages, including earlier parts of the current question. It skips commands, small talk, explicit refusals and unsafe hints. A full question introducing a new subject starts its own search. The resolved question guides local search and evidence checks. Advanced and neural interactive searches can add up to two relevant notes of up to 180 characters each to the search query only. The provider receives the original question part and candidate text.
-- After the collection is ready, a [recognized calculation](#use-the-calculator) bypasses passage search for that part. A vague request for a code can lead to a clarification.
-- Normal lookup requests four final passages. With [reranking](../rag_agent/retrieval/reranking.py) enabled it can fetch 16 candidates, remove duplicates and suspicious text, then order candidates by question–passage scores from the optional cross-encoder or by sentence support and original rank. The [evidence filter](../rag_agent/retrieval/evidence.py) checks source labels, content and relevant fields, such as time units for a duration question.
-- If nothing qualifies, the coordinator may try a single reformulation. Neural search can retry using graph retrieval and require a matching literal sentence. When [the conflict check](../rag_agent/retrieval/critique.py) detects inconsistent facts from different sources, Atlas shows both claims for review.
+1. **Understand the question.** [Local memory](../rag_agent/assistant/memory.py) uses two recent relevant exchanges and a short topic summary from older turns in this chat. If you ask “What is the code?” and then supply “Archive room”, Atlas can resume the lookup even after reopening the chat. A new question can supersede a pending clarification.
+2. **Divide the work.** [The coordinator](../rag_agent/assistant/coordinator.py) splits a question into up to four parts using punctuation and common English and Vietnamese phrases. “Where is the workshop, and can I park there?” can launch two searches. Each part has its own evidence. [Calculations](#use-the-calculator) run locally.
+3. **Find the surrounding text.** The [document index](../rag_agent/retrieval/hierarchy.py) separates Markdown sections at headings of levels 1–3. It searches excerpts of up to 360 characters with up to 60 characters of overlap. Each excerpt points back to the larger passage it came from. Atlas opens each matching passage once per part, checks for unsafe text, [reranks](../rag_agent/retrieval/reranking.py) results and keeps up to four passages per part.
+4. **Grade the passages locally.** After the [evidence filter](../rag_agent/retrieval/evidence.py) checks the requested field, [the grader](../rag_agent/assistant/grading.py) looks for the subject and at least half the question concepts within a sentence and its heading. It uses English and Vietnamese aliases. If installed, the local cross-encoder can rescue paraphrases above its calibrated threshold. Code questions and direct “Where is …?” questions require a closer subject match. This check can still miss a synonym or accept a near match. Check the citation.
+5. **Change the search when the evidence is weak.** Atlas can rephrase a query once using missing terms. With a standard local index, the retry also runs BM25 keyword search on full passages using the original question. Reciprocal rank fusion combines the two lists by passage ID, rewarding passages high in both lists and skipping passages already read. Atlas builds the keyword index on demand for that collection snapshot. Advanced and neural modes use their own ranking and can search related concepts. The standard Gemini API can also request one related query for a single part, or request clarification on a single-part question. Atlas validates the query and searches only the selected collection. [Conflicting facts](../rag_agent/retrieval/critique.py) are flagged for review.
+6. **Check the answer.** Each part allows up to three search rounds. A round can combine several rankings. All parts share two answer-model calls, including any retry. The local Qwen selector and tuned Vertex model select quotes only. With `ANSWER_LLM=off` or `--stage offline`, local rules handle both routing and quote selection. The `--trace` option reports step names and counts without copying passages or chat history into the trace.
+
+The [Emberfall example](../examples/emberfall.md) has two locations. A question about Rivergate matches the words “access code” in both entries, but neither entry names Rivergate. The agent can reject both passages locally without sending them to a model. In the trace, grades count passages that reached the relevance check. Earlier filtering, duplicate removal and the four-passage limit mean these counts can differ from the number read.
 
 ### Check sensitive text
 

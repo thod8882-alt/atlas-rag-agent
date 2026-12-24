@@ -428,7 +428,7 @@ def build_index(config: Settings) -> int:
     store = DemoLibrary(config)
     docs = store.documents()
     model = os.getenv("EMBEDDING_MODEL", "bge-m3")
-    build_vector_store(split_docs(docs), cache_file=index_path(store, "local"), model=model)
+    build_vector_store(split_docs(docs), cache_file=index_path(store, "local"), model=model, agentic=True)
     return len(docs)
 
 

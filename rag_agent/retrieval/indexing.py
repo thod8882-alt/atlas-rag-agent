@@ -1,9 +1,12 @@
 """Load Markdown documents, split them into passages and index them locally."""
 
+from __future__ import annotations
+
 import logging
 import os
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import requests
 from langchain_core.documents import Document
@@ -11,6 +14,9 @@ from langchain_core.documents import Document
 from rag_agent.config import CHUNK_OVERLAP, CHUNK_SIZE, DOC_PATHS, DOCS_BASE, LOCAL_EMBEDDING_MODEL
 from rag_agent.retrieval.search import LOCAL_MODELS, LocalIndex
 from rag_agent.ranking.neural import MODES, EnhancedStore
+
+if TYPE_CHECKING:
+    from rag_agent.retrieval.hierarchy import AgentIndex
 
 logger = logging.getLogger(__name__)
 
@@ -95,14 +101,20 @@ def split_docs(docs: list[Document]) -> list[Document]:
 
 def build_vector_store(
     chunks: list[Document], *, cache_file: Path | None = None, model: str | None = None,
-) -> LocalIndex | EnhancedStore:
+    agentic: bool = False,
+) -> LocalIndex | EnhancedStore | AgentIndex:
     """Build a local search index for the selected retrieval mode."""
     if not chunks or any(not chunk.page_content.strip() for chunk in chunks):
         raise ValueError("Indexing requires non-empty text in every chunk.")
 
     model = model or os.getenv("EMBEDDING_MODEL", LOCAL_EMBEDDING_MODEL)
+    if agentic:
+        from rag_agent.retrieval.hierarchy import AgentIndex, hierarchy
+        parents, chunks = hierarchy(chunks)
     if model in MODES:
-        return EnhancedStore(chunks, model)
-    if model in LOCAL_MODELS:
-        return LocalIndex(chunks, model, cache_file)
-    raise ValueError("Unknown EMBEDDING_MODEL. Use local-tfidf for local search.")
+        index = EnhancedStore(chunks, model)
+    elif model in LOCAL_MODELS:
+        index = LocalIndex(chunks, model, cache_file)
+    else:
+        raise ValueError("Unknown EMBEDDING_MODEL. Use local-tfidf for local search.")
+    return AgentIndex(parents, index) if agentic else index

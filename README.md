@@ -1,6 +1,8 @@
 # Atlas
 
-Atlas is a general-purpose chatbot with separate modes for asking questions about documents. Ask in English or Vietnamese. Switching modes starts a new conversation and keeps the previous chat in the sidebar.
+[Setup](#start-on-windows) · [Architecture](#system-architecture) · [Agent workflow](#how-the-document-agent-works) · [Components and integrations](#components-and-integrations) · [AI models](#ai-models-and-search-methods) · [Game example](#try-a-game-walkthrough) · [Privacy](#privacy)
+
+Use **Chat** for general conversation. **My files** and **LangChain** use agentic retrieval-augmented generation (RAG) to search documents, check the evidence and cite the passages that answer your question. Ask in English or Vietnamese. Switching modes starts a new conversation and keeps the previous chat in the sidebar.
 
 **Project guide** · [Trace a question through Atlas](docs/WORKFLOW.md) · [Find a component, endpoint or setting](docs/COMPONENTS.md) · [Train and check a model locally](docs/WORKFLOW.md#change-a-local-model) · [Review measured results](docs/TRAINING_RESULTS.md)
 
@@ -30,6 +32,116 @@ To enable **Chat**, copy [.env.example](.env.example) to `.env` if the file does
 Open [Atlas on this computer](http://127.0.0.1:8765/). Atlas starts in **Chat** when Gemini credentials are configured. Otherwise it opens **My files**. Document search and basic arithmetic work offline. Use Ctrl+C to stop the server.
 
 While the server starts, it loads the search models in the background, and the status shows **Warming up…** until they are ready, so the first answer isn't slow. While Atlas answers, the reply shows what it is doing and for how long. Press **Esc** or the stop button to stop waiting. Atlas still finishes that answer and saves it to the chat. To install Atlas as an app, use your browser's **Install** option (in Edge or Chrome, the icon in the address bar). The installed app opens in its own window. If the server isn't running, it shows the page and keeps trying to reconnect. Only the page itself is cached for offline use, never your questions, answers or documents. When `ATLAS_PASSWORD` is set, the app is not cached at all.
+
+## System architecture
+
+Atlas runs a Python server on your PC. The browser and interactive terminal share the same chat logic. The mode you choose determines which sources Atlas can use and how it answers.
+
+```mermaid
+flowchart TD
+    Web["Browser or installed app"] --> API["FastAPI on localhost"]
+    API --> Router["Conversation router"]
+    CLI["Interactive terminal"] --> Router
+    Router -->|Chat| Chat["Gemini conversation"]
+    Router -->|My files or LangChain| Agent["LangGraph document agent"]
+    Files["My files · uploads and data folder"] --> Search["Local document index"]
+    Guides["LangChain · selected public guides"] --> Search
+    Search -->|Selected collection only| Agent
+    Agent --> Check["Check quotes and attach citations"]
+    Check --> Save["Save turn in SQLite and return reply"]
+    Chat --> Save
+```
+
+**My files** searches uploads and files under `data/`. **LangChain** fetches the [configured documentation pages](rag_agent/config.py) and searches them locally. Each mode has its own conversations. Recognized calculations run locally. [Private Windows drive search](#private-windows-drive-search) has its own controls and index.
+
+## How the document agent works
+
+Try **My files** with the bundled Atlas guide. Ask “Which file formats does Atlas support?” Open **How Atlas answered** below the reply to follow the search.
+
+```mermaid
+flowchart TD
+    Q["Question and local chat context"] --> P["Plan up to four tasks"]
+    P --> D{"What does this task need?"}
+    D -->|More detail| Ask["Ask for clarification"]
+    Ask -->|Your next reply| Q
+    D -->|Calculation| Math["Calculate locally"]
+    D -->|Documents| Search["Find excerpts and open their full passages"]
+    Search --> Grade{"Do the passages support the question?"}
+    Grade -->|Weak match| Retry["Refine the query if a retry remains"]
+    Retry --> Search
+    Grade -->|Relevant| Select["Select exact quotes locally or with a model"]
+    Select -->|Gemini requests another search| Search
+    Select -->|Proposed quotes| Check["Check wording, facts and sources"]
+    Grade -->|Conflict or no usable match| Missing["Show disagreement or decline"]
+    Check -->|Unsupported| Missing
+    Check -->|Verified| Answer["Combine results in question order"]
+    Missing --> Answer
+    Math --> Answer
+```
+
+1. **Plan.** Atlas uses recent turns and a short topic summary to resolve follow-ups. Independent parts of a question can run in parallel.
+2. **Retrieve and grade.** Atlas searches short excerpts, then reads the surrounding text. It checks that the passage covers both the subject and the requested fact. Up to four passages per part reach quote selection.
+3. **Retry selectively.** A weak result can trigger a new query for just that part. Standard local search combines the revised results with a BM25 keyword search over full passages. Reciprocal rank fusion rewards passages that rank highly in both lists.
+4. **Verify and cite.** Atlas checks that each proposed quote appears in its source and meets the requested fact checks. A citation lets you review the original passage. The checks can still miss a paraphrase or accept a near match.
+
+**Limits per turn** · Up to four question parts · Three search rounds per part · Two answer-model calls shared across all parts.
+
+### Try a game walkthrough
+
+Upload the [fictional Emberfall guide](examples/emberfall.md) in **My files**. Try these messages in order in a new conversation.
+
+| You ask | What to look for |
+| --- | --- |
+| What is the code? | Atlas asks which location you mean. |
+| Tidegate | The answer cites the guide and gives **CORAL-72**. |
+| When does it open? | Atlas remembers Tidegate and finds **10:00**. |
+| What is the Rivergate access code? | The guide has no Rivergate entry. Atlas should decline after a second search. |
+
+Expand **How Atlas answered** to see search rounds, passages read, weak matches removed, passages kept and model calls. The guide stays outside the default library until you add it.
+
+### Check the workflow offline
+
+To see the steps without sending passages to a provider, run this after setup.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 main.py --stage offline --source local --embedding local-tfidf --trace --question "Which file formats does Atlas support?"
+```
+
+## Components and integrations
+
+| Component | What it connects | Where to look |
+| --- | --- | --- |
+| Browser and FastAPI | The web app sends a question to `POST /api/ask/stream`. The server sends progress events followed by the complete reply. `POST /api/ask` returns the result in one response. | [Browser](rag_agent/web/static/app.js) · [Server](rag_agent/web/server.py) |
+| Document library | `POST /api/documents` imports an upload and refreshes search on the next lookup. SQLite stores extracted uploads, conversations and citations locally. | [Library](rag_agent/retrieval/library.py) |
+| Public knowledge | **LangChain** loads selected guides on demand. Separately, the Wikidata importer refreshes configured topics as Markdown for **My files**. | [Guide loader](rag_agent/retrieval/indexing.py) · [Wikidata importer](rag_agent/retrieval/knowledge.py) |
+| LangGraph | The agent schedules searches, grades the evidence, handles retries and combines answers. Chat memory lets a short reply resume a paused question. | [Agent](rag_agent/assistant/agent.py) · [Memory](rag_agent/assistant/memory.py) |
+| Search and ranking | LangChain splitters create searchable excerpts. Atlas maps each hit to its full passage, removes duplicates and ranks candidates. | [Passage index](rag_agent/retrieval/hierarchy.py) · [Reranking](rag_agent/retrieval/reranking.py) |
+| Evidence checks | Local checks screen text for sensitive values and embedded instructions, grade relevance and verify proposed quotations. | [Guard](rag_agent/security/guard.py) · [Grader](rag_agent/assistant/grading.py) · [Quote checks](rag_agent/retrieval/evidence.py) |
+| Answer models | The coordinator sends numbered passages to the configured selector. It checks the returned quotes and adds source names locally. | [Gemini and Vertex AI](rag_agent/assistant/gemini.py) · [Local Qwen](rag_agent/llm/local.py) · [Coordinator](rag_agent/assistant/coordinator.py) |
+| Monitoring | `GET /health` reports server health and model warm-up status. `GET /api/metrics` reports activity and model usage. The live answer trace shows the steps for one question. | [Metrics](rag_agent/web/monitor.py) · [API reference](docs/COMPONENTS.md#http-routes) |
+
+## AI models and search methods
+
+**Search** finds passages. **Reranking** decides which ones to read first. **Quote selection** chooses what to cite. You can change each stage independently in [`.env`](.env.example) and restart Atlas.
+
+| Job | Model or method | When Atlas uses it |
+| --- | --- | --- |
+| General conversation | Gemini, default `gemini-3.5-flash-lite` | **Chat** requires Gemini credentials. `GEMINI_MODEL` selects the standard API model. A configured Vertex AI endpoint takes precedence. |
+| Keyword retrieval | [TF-IDF or BM25](rag_agent/retrieval/search.py) | `EMBEDDING_MODEL=local-tfidf` is the default. `local-bm25` is another local option. Both work without downloading model weights. |
+| Semantic and hybrid retrieval | Model2Vec `potion-base-8M` | Optional. `local-semantic` finds similar meanings. `local-hybrid` combines those matches with keywords. Trained, advanced and neural ranking also use Model2Vec. |
+| Multilingual retrieval | [BGE-M3](rag_agent/retrieval/bge.py) or a custom adapter | Optional. Use `bge-m3` directly or `my-model` with a trained adapter based on BGE-M3 or Qwen3-Embedding-0.6B. |
+| Reranking and grading | [`bge-reranker-v2-m3`](rag_agent/retrieval/cross_encoder.py) | This optional local model scores a question and passage together. Set `ATLAS_CROSS_ENCODER=false` to use local text rules instead. |
+| Document answers | Gemini, tuned Qwen3-0.6B or local extraction | `ANSWER_LLM` controls this stage for **My files** and **LangChain**. See the choices below. |
+
+### Choosing an answer model
+
+| Setting | Behavior | What leaves your PC for quote selection |
+| --- | --- | --- |
+| `ANSWER_LLM=off` | Atlas selects supporting sentences locally. This is also the fallback when Gemini credentials are absent. | Nothing |
+| `ANSWER_LLM=local` | A locally trained Qwen3-0.6B export selects quotes. If unavailable, Atlas uses local extraction. | Nothing |
+| `ANSWER_LLM=gemini` | Default when configured. The standard Gemini API can select quotes, request another search or ask for clarification. A tuned Vertex endpoint selects quotes only in this workflow. | The question parts and candidate passages sent to the configured Google service |
+
+These settings apply to document answers. **Chat** uses its own Gemini connection, and **LangChain** needs network access to fetch its guides. See [model installation](#optional-search-models), [all search settings](docs/COMPONENTS.md#search-methods) and [measured results](docs/TRAINING_RESULTS.md).
 
 ## Reasoning and search checks
 
@@ -241,23 +353,3 @@ Atlas is a learning project that includes AI-generated code and tests.
 `ATLAS_GUARD=on` is the default. Atlas screens library passages for credentials and embedded instructions before using them as evidence. `ATLAS_GUARD=off` restores the earlier pattern checks. Restart after changing it. See [what the filter covers](docs/WORKFLOW.md#check-sensitive-text).
 
 Run `.\.venv\Scripts\python.exe -m rag_agent.security.redteam` to compare both settings on offline fixtures. To retrain the separate text detector, `.\.venv\Scripts\python.exe train_guard.py` writes `rag_agent/security/guard_model.npz`. Back up that file first if you want to preserve its weights. The trainer uses the optional public training data only when present locally.
-
-## Atlas AI Cloud
-
-The local multi-tenant pilot is a separate service. It reuses the document pipeline and keeps the original private library and settings separate. Use Python 3.14, one server process and an encrypted local volume. See [operator setup](docs/HANDOVER.md) for a fresh installation.
-
-On the prepared Windows workstation, run `.\start-atlas-cloud.ps1 -OwnerEmail owner@example.org` in PowerShell 7 using your own email. The password prompt is hidden. On later starts run `.\start-atlas-cloud.ps1`. To use Python directly, substitute the operator address below and create the first owner only once.
-
-```powershell
-$python = ".\output\venvs\cloud\Scripts\python.exe"
-& $python cloud.py owner --email owner@example.org
-& $python cloud.py serve
-```
-
-Open [the private dashboard](http://127.0.0.1:8787/) and create a test organisation. Sign in as its administrator to upload a synthetic file, ask a question, create an agent or review usage. Billing is a simulation of contract terms and recorded activity. No payment provider is active. Review [security and release limitations](docs/PROJECT_STATE.md) before any customer use.
-
-- [Architecture and component map](docs/ARCHITECTURE.md) · [Developer API](docs/CLOUD_API.md) · [Computing infrastructure](docs/COMPUTE.md)
-- [Unit economics](docs/ECONOMICS.md) · [Roadmap](docs/ROADMAP.md) · [Recovery](docs/RECOVERY.md) · [Deployment](deploy/cloud/README.md)
-- [Private model training and validation](docs/TRAINING_RESULTS.md) · [Generation benchmark](docs/GENERATION_BENCHMARK.md)
-
-The optional operator guide compiles with `python docs/build_guide.py --cloud` using `markdown-it-py`. The personal guide uses the same command without `--cloud`.

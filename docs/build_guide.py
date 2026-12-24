@@ -174,9 +174,9 @@ def journey(paths_spec=None) -> str:
 
 def verification() -> str:
     steps = [
-        ("Resolve", "Use local context to understand each question."),
-        ("Retrieve", "Rank candidate passages and check for contradictions."),
-        ("Select", "Choose complete sentences, or decline if support is missing."),
+        ("Plan", "Resolve follow-ups, ask for missing details and split the work."),
+        ("Retrieve", "Search short excerpts and read the surrounding passages."),
+        ("Decide", "Grade relevance, retry a weak search or select quotes."),
         ("Verify", "Check the quote, requested fields and attributed sources."),
     ]
     return (

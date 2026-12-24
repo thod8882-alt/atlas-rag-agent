@@ -71,7 +71,7 @@ class Warmup:
             # Graph and neural modes build their own index on first use; warm the default only.
             if docs and model not in MODES:
                 cache = index_path(store, "local")
-                index = build_vector_store(split_docs(docs), cache_file=cache, model=model)
+                index = build_vector_store(split_docs(docs), cache_file=cache, model=model, agentic=True)
                 # Warm-up runs outside the write lock. If a document was added or deleted during
                 # the build, the cache just written describes the old library: remove it, so a
                 # deleted document's vectors never stay on disk. The next question rebuilds it.
