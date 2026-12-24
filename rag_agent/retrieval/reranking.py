@@ -62,6 +62,36 @@ def _support(
     return best
 
 
+def _select(ranked: list[Document], k: int) -> list[Document]:
+    """Dartboard-style greedy coverage over a small, already reranked pool.
+
+    Treat reciprocal rank as the query weight of each possible target. Jaccard
+    similarity measures how well a selected passage covers each target. Keep the
+    best passage first, then maximize the incremental weighted coverage.
+    """
+    if os.getenv("ATLAS_DARTBOARD") != "1" or len(ranked) <= k:
+        return ranked[:k]
+    terms = [concepts(d.page_content) for d in ranked]
+    similarities = [
+        [1.0 if i == j else len(left & right) / max(1, len(left | right))
+         for j, right in enumerate(terms)]
+        for i, left in enumerate(terms)
+    ]
+    chosen = [0]
+    covered = similarities[0]
+    remaining = list(range(1, len(ranked)))
+    while len(chosen) < k:
+        def gain(i: int) -> float:
+            return sum(max(0.0, score - covered[j]) / (j + 1)
+                       for j, score in enumerate(similarities[i]))
+
+        best = max(remaining, key=gain)
+        remaining.remove(best)
+        chosen.append(best)
+        covered = [max(old, new) for old, new in zip(covered, similarities[best])]
+    return [ranked[i] for i in chosen]
+
+
 def rerank(query: str, docs: list[Document], k: int, mode: str | None = None) -> list[Document]:
     """Keep the original documents and provenance. Scores are ordering hints only."""
     if not query.strip():
@@ -89,7 +119,7 @@ def rerank(query: str, docs: list[Document], k: int, mode: str | None = None) ->
             pool = [doc for _, doc in kept[:cross_candidates(k, mode)]]
             relevance_scores = cross_encoder.score(query, [doc.page_content.strip() for doc in pool])
             order = sorted(range(len(pool)), key=lambda i: -float(relevance_scores[i]))
-            return [pool[i] for i in order[:k]]
+            return _select([pool[i] for i in order], k)
         except ValueError:
             pass  # A missing or damaged model falls back to the lexical reranker below.
     # Defer sentence extraction until the lexical path is actually needed.
@@ -100,4 +130,4 @@ def rerank(query: str, docs: list[Document], k: int, mode: str | None = None) ->
         passage = Passage(doc.metadata["source"], doc.page_content.strip())
         scored.append((prior + _support(query, requested, pairs, passage), doc))
     scored.sort(key=lambda pair: -pair[0])
-    return [doc for _, doc in scored[:k]]
+    return _select([doc for _, doc in scored], k)

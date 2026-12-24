@@ -1,9 +1,9 @@
 :root {
   color-scheme:light;
-  --ink:#182e29; --muted:#64716c; --jade:#12634f; --hover:#0b4b3c; --mist:#e5f0e9;
-  --paper:#fcfcf9; --side:#f1f3ee; --line:#dce2da; --red:#a63926;
-  --width:760px; --rail:254px;
-  font:15px/1.5 "Segoe UI",system-ui,sans-serif;
+  --ink:#182e29; --muted:#52635d; --jade:#12634f; --hover:#0b4b3c; --mist:#e1efe7;
+  --paper:#fcfcf9; --side:#f0f3ed; --line:#d8e0d8; --red:#a63926;
+  --width:780px; --rail:clamp(264px,20vw,304px);
+  font:100%/1.5 "Segoe UI",system-ui,sans-serif;
   color:var(--ink); background:var(--paper);
 }
 * {box-sizing:border-box}
@@ -25,7 +25,7 @@ button.primary {color:white; background:var(--jade)}
 button.primary:enabled:hover {background:var(--hover)}
 button.danger {background:var(--red); color:white}
 button.danger:hover:enabled {background:#872917}
-button.icon {padding:0; width:34px; height:34px; flex:none; color:var(--muted); border-radius:8px}
+button.icon {padding:0; width:38px; height:38px; flex:none; color:var(--muted); border-radius:9px}
 button.icon:hover:enabled {color:var(--ink)}
 button.icon.remove:hover:enabled {color:var(--red); background:#f9e5de}
 svg {height:19px; width:19px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; pointer-events:none}
@@ -35,40 +35,45 @@ a {color:var(--jade); text-underline-offset:3px}
 .sr,.skip:not(:focus) {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
 .skip:focus {position:fixed; top:10px; left:10px; padding:8px; z-index:9; background:white}
 .truncate {display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
-.eyebrow {font:600 11px/1.5 "Segoe UI",system-ui,sans-serif; color:var(--muted); letter-spacing:.12em; text-transform:uppercase}
+.eyebrow {font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.1em; text-transform:uppercase}
 
 /* Workspace rail */
 aside {display:flex; flex-direction:column; width:var(--rail); flex:none; background:var(--side); border-right:1px solid var(--line); padding:0 16px}
-.brand {display:flex; align-items:center; gap:8px; padding:0 0 0 6px; height:76px; flex:none; font:600 29px/1 Georgia,serif; letter-spacing:-1.3px}
-.brand>svg {width:32px; height:32px; color:var(--jade)}
+.brand {display:flex; align-items:center; gap:9px; padding-left:9px; height:76px; flex:none; font:600 30px/1 Georgia,serif; letter-spacing:-1px}
+.brand>svg {width:34px; height:34px; color:var(--jade)}
 #hideNav {margin-left:auto}
-aside>button {width:100%; justify-content:flex-start; font-size:14px; height:40px; flex:none}
-#newChat {margin:10px 0 7px; font-weight:600; box-shadow:0 2px 3px #0f47321a}
-.count {font-size:12px; color:#56665e; background:#e1e7de; border-radius:6px; min-width:22px; padding:1px 6px; text-align:center; margin-left:auto}
-aside h2 {margin:15px 10px 11px; padding-top:21px; border-top:1px solid var(--line)}
-#chats {overflow:auto; flex:1; padding:2px 0}
-.empty {font-size:13px; color:var(--muted); line-height:1.6; padding:5px 10px}
+aside>button,.more button,.more summary {width:100%; justify-content:flex-start; font-size:15px; height:44px; flex:none; gap:12px}
+#newChat {margin:10px 0 8px; font-weight:600; box-shadow:0 2px 4px #0f473219}
+.count {font-size:13px; font-variant-numeric:tabular-nums; color:var(--hover); background:#dfe8de; border-radius:7px; min-width:25px; padding:2px 7px; text-align:center; margin-left:auto}
+aside h2 {margin:16px 0 9px; padding:23px 14px 0; border-top:1px solid var(--line)}
+#chats {overflow:auto; flex:1; padding:4px 0; scrollbar-width:thin}
+.empty {font-size:14px; color:var(--muted); line-height:1.6; padding:5px 14px; text-wrap:pretty}
 .row {display:flex; align-items:center; min-width:0}
-.row>button:first-child {flex:1; min-width:0; justify-content:flex-start; font-size:13.5px; font-weight:400; padding:10px; overflow:hidden}
-.row svg {color:var(--muted); width:16px; height:16px}
+.row>button:first-child {flex:1; min-width:0; justify-content:flex-start; font-size:15px; font-weight:400; padding:11px 4px 11px 14px; overflow:hidden}
+.row svg {color:var(--muted); width:17px; height:17px}
 .row .remove:hover svg {color:inherit}
 #chats .row {border-radius:9px; margin-bottom:3px}
-#chats .row:hover {background:#e7ebe4}
+#chats .truncate {
+  white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+#chats button:focus-visible {outline-offset:-3px}
+#chats .row:not(.active):hover {background:#e7ebe4}
 #chats button:first-child:hover {background:transparent}
-#chats .active {background:#dde8df; color:var(--hover)}
+#chats .active {background:#dbe9df; color:var(--hover)}
+#chats .active button:first-child svg {color:var(--jade)}
 #chats .active button:first-child {font-weight:600}
 @media (hover:hover) {
   #chats .row:not(:hover,:focus-within) .remove {opacity:0}
 }
-.more {flex:none; border-top:1px solid var(--line); padding:6px 0}
-.more summary {cursor:pointer; list-style:none; padding:9px 10px; font-size:13px; font-weight:600; color:var(--muted); border-radius:9px}
+.more {flex:none; border-top:1px solid var(--line); padding:8px 0}
+.more summary {display:flex; align-items:center; cursor:pointer; list-style:none; padding:0 14px; font-weight:500; border-radius:10px}
 .more summary::-webkit-details-marker {display:none}
-.more summary:after {content:"▾"; float:right}
-.more[open] summary:after {content:"▴"}
-.more summary:hover {background:#e7ebe4; color:var(--ink)}
-.more button {width:100%; justify-content:flex-start; font-size:14px; height:38px}
-.storage {display:flex; flex:none; align-items:center; gap:9px; padding:18px 7px; border-top:1px solid var(--line); font-size:12px; color:var(--muted)}
-.storage svg {width:16px}
+.more summary svg:last-child {margin-left:auto; color:var(--muted); width:16px}
+.more[open] summary svg:last-child {transform:rotate(180deg)}
+.more summary:hover {background:#e7ebe4}
+.storage {display:flex; flex:none; align-items:center; gap:9px; padding:19px 14px max(19px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); font-size:13px; color:var(--muted)}
+.storage svg {width:18px}
 @media (min-width:781px) {
   .collapsed aside {display:none}
   .collapsed #showNav {display:inline-flex}
@@ -76,82 +81,84 @@ aside h2 {margin:15px 10px 11px; padding-top:21px; border-top:1px solid var(--li
 
 /* Question and source selection */
 main {min-width:0; flex:1; display:flex; flex-direction:column}
-header {display:flex; align-items:center; gap:12px; min-height:76px; padding:0 clamp(18px,3vw,48px); font-size:14px}
-header #title {font-weight:550}
-.status {display:flex; align-items:center; flex:none; gap:8px; font-size:12px; color:#4e6059; margin-left:auto; padding:6px 11px; border:1px solid var(--line); border-radius:20px; background:#fff}
-.dot {width:7px; height:7px; background:#c28a39; border-radius:50%}
+header {display:flex; align-items:center; gap:12px; min-height:76px; padding:0 clamp(20px,3vw,44px)}
+#title {font-weight:600}
+.status {display:flex; align-items:center; flex:none; gap:9px; font-size:13px; font-weight:500; color:var(--muted); margin-left:auto; padding:6px 13px; border:1px solid var(--line); border-radius:20px; background:white}
+.dot {width:8px; height:8px; background:#c28a39; border-radius:50%}
 .ready .dot {background:#258267; box-shadow:0 0 0 3px #e1f1eb}
 #stage {display:flex; flex:1; min-height:0; flex-direction:column; padding:0 28px; overflow:auto}
 #welcome {margin:auto auto 30px; padding-top:12px; text-align:center; flex:none}
-.landscape {width:180px; height:96px; color:var(--jade); stroke-width:1.4; display:block; margin:0 auto 20px}
-h1 {font:normal clamp(35px,3.6vw,50px)/1.2 Georgia,"Times New Roman",serif; letter-spacing:-.047em; text-wrap:balance}
-#intro {font-size:15px; margin-top:13px; color:var(--muted); text-wrap:balance}
-#composeArea {flex:none; width:min(100%,var(--width)); margin:0 auto auto}
+.landscape {width:278px; height:116px; color:var(--jade); stroke-width:1.6; display:block; margin:0 auto 18px}
+h1 {font:normal clamp(40px,3.8vw,52px)/1.15 Georgia,"Times New Roman",serif; letter-spacing:-.035em; text-wrap:balance}
+#intro {font-size:1.0625rem; margin-top:12px; color:var(--muted); text-wrap:balance}
+#composeArea {flex:none; width:min(100%,var(--width)); margin:0 auto auto; container-type:inline-size}
 #composer {
-  background:white; border-radius:22px; border:1px solid #cdd7ce; padding:18px 16px 14px;
-  box-shadow:0 1px 3px #1d38270b,0 8px 24px #1d382709,0 18px 55px #1d382705;
-  transition:border-color .18s, box-shadow .18s;
+  background:white; border-radius:22px; border:1px solid #b7c9bf; padding:19px 16px 15px;
+  box-shadow:0 2px 4px #1d382708,0 9px 28px #1d38270d;
+  transition:border-color .18s,box-shadow .18s;
 }
-#composer:focus-within {border-color:#549580; box-shadow:0 0 0 3px #3d967316,0 8px 32px #1d38270c}
-textarea {width:100%; resize:none; outline:none!important; display:block; padding:0 5px; font-size:17px; line-height:1.5; max-height:min(24dvh,195px); min-height:51px; scrollbar-width:thin}
-textarea::placeholder {color:#7c8883; opacity:1}
-.tools {display:flex; align-items:center; margin-top:16px; gap:7px}
-/* Three one-click modes instead of a dropdown */
-#modes {display:flex; gap:2px; padding:3px; background:#f0f3ef; border-radius:12px; flex:none}
-#modes button {padding:6px 11px; gap:6px; font-size:13px; font-weight:600; color:var(--muted); border-radius:9px}
-#modes button svg {width:16px; height:16px}
-#modes button.active {background:white; color:var(--hover); box-shadow:0 1px 3px #1d382722}
-#modes button.active:hover {background:white}
-#hint {margin-left:auto; color:var(--muted); font-size:12px; margin-right:8px}
-#hint.limit {color:var(--red); white-space:nowrap}
-#send {width:40px; height:40px; border-radius:50%; color:white}
-#send svg {width:21px; height:21px}
-#send:disabled {background:#dceae3; color:#558471; opacity:1}
-#suggestions {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:18px 0 32px}
+#composer:focus-within {border-color:var(--jade); box-shadow:0 0 0 3px #3d96731c,0 9px 28px #1d38270d}
+textarea {width:100%; resize:none; display:block; padding:0 5px; font-size:1.125rem; line-height:1.5; max-height:min(24dvh,195px); min-height:3em; scrollbar-width:thin}
+#question:focus,#pcQuestion:focus {outline:none}
+textarea::placeholder {color:#5b6c65; opacity:1}
+.tools {display:flex; align-items:center; flex-wrap:wrap; margin-top:16px; gap:8px}
+#modes {display:flex; gap:2px; padding:3px; background:var(--side); border-radius:12px}
+#modes button {padding:7px 12px; min-height:36px; gap:7px; font-size:14px; font-weight:600; color:var(--muted); border-radius:9px}
+#modes button svg {width:17px; height:17px}
+#modes button.active {background:var(--jade); color:white; box-shadow:0 1px 3px #1d38271c}
+#attach svg {width:21px; height:21px}
+#hint {margin-left:auto; color:var(--muted); font-size:13px; margin-right:8px}
+#hint.limit {color:var(--red); font-weight:600}
+#send {width:44px; height:44px; border-radius:50%; color:white}
+#send svg {width:22px; height:22px}
+#send:disabled {background:var(--mist); color:#42745f; opacity:1}
+#suggestions {display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:14px; margin:21px 0 32px}
 #suggestions button {
-  display:grid; grid-template-columns:1fr 16px; align-items:center; align-content:start; gap:11px;
-  border:1px solid var(--line); background:#ffffff85; color:#334842;
-  font-size:14px; line-height:1.45; padding:15px 17px 17px; border-radius:14px;
+  display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center; align-content:start; gap:12px;
+  border:1px solid var(--line); background:white; color:var(--ink);
+  font-size:1rem; line-height:1.45; padding:16px 18px 18px; border-radius:16px;
 }
-#suggestions button:hover {background:white; border-color:#a4beb0; box-shadow:0 6px 15px #1d38270a}
-#suggestions span {grid-column:1/3; text-wrap:pretty; max-width:23ch}
-#suggestions svg:first-child {color:var(--jade)}
-#suggestions svg:nth-child(2) {width:15px; height:15px; color:#88948c}
-#privacy {text-align:center; font-size:12px; color:var(--muted); padding:12px 0 19px; text-wrap:balance}
+#suggestions button:hover {border-color:#82aa97; box-shadow:0 4px 14px #1d382710; color:var(--hover)}
+#suggestions span {grid-column:1/3; text-wrap:balance; overflow-wrap:anywhere}
+#suggestions svg:first-child {color:var(--jade); background:var(--mist); width:34px; height:34px; padding:7px; border-radius:10px}
+#suggestions svg:nth-child(2) {width:17px; height:17px; color:var(--muted)}
+#privacy {text-align:center; font-size:13px; color:var(--muted); padding:14px 0 max(20px,env(safe-area-inset-bottom)); text-wrap:balance}
+#error:not(.error) {margin-bottom:12px; color:var(--jade); font-size:14px; text-align:center; text-wrap:balance}
 .error {border:1px solid #efcdc2; background:#fff6f1; color:#942d1c; border-radius:10px; padding:10px 14px; margin-bottom:10px; font-size:14px; overflow-wrap:anywhere}
 .error button {padding:2px 10px; text-decoration:underline; color:inherit}
 
 /* Conversation */
-.thread #stage {overflow:hidden}
 .thread header {border-bottom:1px solid var(--line)}
-.thread #composeArea {margin:10px auto 0}
-.thread #composer {padding:14px}
-.thread textarea {min-height:26px}
+.thread #composeArea {margin:12px auto 0}
+.thread #composer {padding:14px 16px}
+.thread #question {min-height:1.5em}
 .thread .tools {margin-top:11px}
-#thread {flex:1; overflow:auto; width:100%; padding:30px 0 12px; scrollbar-width:thin; outline-offset:-3px}
-.message {max-width:var(--width); margin:0 auto 28px; overflow-wrap:anywhere; scroll-margin-top:18px}
+#thread {flex:1; min-height:min(25dvh,110px); overflow:auto; padding:32px 8px 14px; margin-inline:-8px; scrollbar-width:thin; outline-offset:-3px}
+.message {max-width:var(--width); margin:0 auto 28px; font-size:1.0625rem; overflow-wrap:anywhere; scroll-margin-top:18px}
 .message:last-child {margin-bottom:0}
-.question {white-space:pre-wrap; margin-left:auto; width:fit-content; max-width:86%; padding:12px 18px; background:var(--mist); border-radius:19px 19px 4px 19px; line-height:1.65}
-.byline,.meta,.sources {display:flex; align-items:center; gap:7px; flex-wrap:wrap}
-.byline {color:var(--jade); font-weight:600; margin:0 0 9px; font-size:15px}
-.byline svg {width:23px; height:23px}
-.answer {line-height:1.7; color:#233631; white-space:pre-wrap}
-.answer h3 {font-size:1.08em; margin:16px 0 5px}
-.answer p+p {margin-top:12px}
-code,pre {font:13px/1.6 Consolas,monospace}
+.question {white-space:pre-wrap; margin-left:auto; width:fit-content; max-width:85%; padding:12px 18px; background:var(--mist); border-radius:19px 19px 5px 19px; line-height:1.6}
+.byline,.meta,.sources {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.byline {color:var(--jade); font-weight:600; margin-bottom:8px}
+.byline svg {width:25px; height:25px}
+.answer {line-height:1.65; white-space:pre-wrap}
+.answer p {max-width:74ch; text-wrap:pretty}
+.answer h3 {font-size:1.1em; margin:18px 0 6px; line-height:1.4}
+.answer h3:first-child {margin-top:0}
+.answer p+p {margin-top:.85em}
+code,pre {font:14px/1.6 Consolas,monospace}
 code {background:#eaf0ea; border-radius:5px; padding:2px 5px}
-.answer pre {padding:14px; border-radius:9px; border:1px solid var(--line); background:var(--side); overflow:auto; margin:10px 0; white-space:pre}
+.answer pre {padding:15px; border-radius:10px; border:1px solid var(--line); background:var(--side); overflow:auto; margin:12px 0; white-space:pre}
 .sources {margin-top:16px}
-.sources .eyebrow {margin-right:2px}
-.cite {background:white; padding:5px 9px; border:1px solid var(--line); border-radius:8px; text-decoration:none; color:var(--jade); font-size:13px; font-weight:500; gap:5px; display:inline-flex; align-items:center; max-width:100%}
-.cite:hover {border-color:#a1bfae; background:#f2f8f4}
-.cite svg,.meta svg {height:15px; width:15px}
-.meta {font-size:12px; margin-top:9px; color:var(--muted)}
-.meta button {padding:5px 8px; gap:6px; margin-left:-8px}
-.pending {display:flex; align-items:center; color:var(--muted); gap:8px; font-size:14px}
-.pending:before {content:""; height:12px; width:12px; border:2px solid #bad4c8; border-top-color:var(--jade); border-radius:50%; animation:spin .85s linear infinite}
+.sources .eyebrow {margin-right:3px}
+.cite {background:#f3f8f4; padding:6px 10px; border:1px solid #c9ddd1; border-radius:9px; text-decoration:none; color:var(--jade); font-size:14px; font-weight:500; gap:6px; display:inline-flex; align-items:center; max-width:100%; vertical-align:middle}
+.cite:hover {border-color:#82aa97; background:var(--mist)}
+.cite svg,.meta svg {height:16px; width:16px}
+.meta {font-size:14px; margin-top:10px; color:var(--muted)}
+.meta button {padding:7px 8px; gap:7px; margin-left:-8px}
+.pending {display:flex; align-items:center; color:var(--muted); gap:8px; font-size:15px}
+.pending:before {content:""; flex:none; height:12px; width:12px; border:2px solid #bad4c8; border-top-color:var(--jade); border-radius:50%; animation:spin .85s linear infinite}
 @keyframes spin {to {transform:rotate(360deg)}}
-.pending .elapsed {font-variant-numeric:tabular-nums; opacity:.75}
+.pending .elapsed {font-variant-numeric:tabular-nums}
 
 /* Document management */
 dialog {border:1px solid var(--line); border-radius:20px; width:min(560px,94vw); background:var(--paper); max-height:88dvh; padding:25px; color:inherit; box-shadow:0 26px 86px #0b211832}
@@ -212,7 +219,7 @@ dialog>p {color:var(--muted); margin:12px 0; font-size:14px; overflow-wrap:anywh
 #feedbackForm input {margin:0; accent-color:var(--jade); width:16px; height:16px}
 dialog select,#note {width:100%; background:white; border:1px solid #cdd7ce; border-radius:9px; padding:10px; margin:6px 0 14px; font-size:14px; font-weight:400; appearance:auto}
 #note {min-height:80px; resize:vertical; margin-bottom:6px}
-#note:focus {outline:2px solid var(--jade)!important}
+#note:focus {outline:2px solid var(--jade)}
 #approvalInfo,.cost {font-size:13px; color:var(--muted)}
 dialog form .actions {margin-top:14px; flex-wrap:wrap}
 .text-danger {color:var(--red); margin-right:auto}
@@ -239,25 +246,45 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
 .legend .val_loss:before {border-top-style:dashed}
 [hidden] {display:none!important}
 #toast {position:fixed; bottom:25px; left:50%; transform:translateX(-50%); background:var(--ink); color:white; border-radius:10px; padding:10px 18px; width:max-content; max-width:90vw; font-size:14px; overflow-wrap:anywhere; box-shadow:0 6px 25px #0f2e2530}
-@media (max-height:745px) {
-  .landscape {height:66px; margin-bottom:11px}
-  #welcome {margin-bottom:21px}
-  header {min-height:60px}
-  #suggestions {margin-bottom:14px}
-  #privacy {padding-bottom:12px}
+
+/* The composer also changes width when the workspace rail is toggled. */
+@container (max-width:640px) {
+  #hint:not(.limit) {display:none}
+  #send {margin-left:auto}
+  #suggestions {gap:10px}
+  #suggestions button {padding:14px; font-size:15px}
+}
+@container (max-width:560px) {
+  #suggestions {grid-auto-flow:row; margin:16px 0}
+  #suggestions button {display:flex; justify-content:flex-start; gap:12px; padding:12px 14px; border-radius:13px}
+  #suggestions span {flex:1}
+  #suggestions svg:first-child {width:32px; height:32px}
+  #suggestions svg:nth-child(2) {order:2}
+  #hint.limit {order:1; flex-basis:100%; text-align:right}
+}
+@container (max-width:470px) {
+  #composer,.thread #composer {padding:14px 11px 11px; border-radius:18px}
+  .tools {gap:5px}
+  #modes button {padding-inline:9px}
+  #modes button svg {display:none}
+  #send {width:40px; height:40px}
+}
+@container (max-width:330px) {
+  .tools {gap:3px}
+  #modes button {font-size:13px; padding-inline:6px}
+  #attach {width:34px}
 }
 @media (max-width:960px) {
-  :root {--rail:222px}
+  :root {--rail:240px}
   aside {padding:0 12px}
-  #suggestions {gap:8px}
-  #suggestions button {padding:13px}
+  #stage {padding:0 22px}
 }
 @media (max-width:780px) {
-  :root {--rail:min(290px,88vw)}
+  :root {--rail:min(304px,90vw)}
   aside {display:none; position:fixed; inset:0 auto 0 0; z-index:4}
   #showNav,.navOpen aside {display:flex}
   .navOpen #scrim {display:block; position:fixed; inset:0; z-index:3; border-radius:0; background:#11291f55}
-  header {min-height:61px; padding-inline:12px; gap:7px}
+  header {min-height:64px; padding:0 16px 0 10px; gap:8px}
   #stage {padding:0 18px}
   #chats .remove {opacity:1!important}
 }
@@ -266,46 +293,55 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
   .stats div {padding:9px}
   #note,dialog select {font-size:16px}
   dialog form .actions button {padding-inline:10px}
-  #stage {padding:0 14px}
+  #stage {padding:0 16px}
+  #title {font-size:15px}
+  .status {padding:5px 10px; gap:7px}
   #welcome {margin-bottom:23px}
-  h1 {font-size:clamp(30px,8.5vw,38px); max-width:380px}
-  #intro {font-size:14px; margin:10px auto 0}
-  .landscape {width:136px; height:72px; margin-bottom:12px}
-  .status {font-size:11px; max-width:45vw; padding:5px 9px}
-  #status {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
-  #suggestions {grid-template-columns:1fr; margin:14px 0}
-  #suggestions button {display:flex; align-items:center; justify-content:flex-start; gap:10px; padding:12px 13px}
-  #suggestions span {max-width:none; flex:1}
-  #suggestions svg:nth-child(2) {order:2}
-  #hint {display:none}
-  #send {margin-left:auto}
-  #composer,.thread #composer {padding:13px 11px 10px; border-radius:17px}
-  textarea {font-size:16px}
-  #privacy {font-size:11px; padding-bottom:max(11px, env(safe-area-inset-bottom))}
+  h1 {font-size:clamp(33px,9.5vw,40px)}
+  #intro {font-size:1rem; margin-top:10px}
+  .landscape {width:214px; height:89px; margin-bottom:14px}
+  textarea {font-size:1.0625rem}
+  #privacy {padding-block:12px max(14px,env(safe-area-inset-bottom))}
   dialog {padding:18px}
-  #thread {padding-top:18px}
-  .question {max-width:92%}
-  .meta {font-size:11px}
-}
-@media (max-height:490px) {
-  aside {overflow:auto}
-  #chats {flex:none; overflow:visible}
-  .brand {height:52px}
-  .landscape,#hint {display:none}
-  .thread #privacy {padding-block:4px; font-size:11px}
-  #send {margin-left:auto}
-  header {min-height:48px}
-}
-@media (min-width:400px) {
-  #hint.limit {display:block}
-}
-@media (max-width:520px) {
-  #modes button {padding:6px 8px}
-  #modes button svg {display:none}
+  #thread {padding-top:20px}
+  .message {font-size:1rem; margin-bottom:22px}
+  .question {max-width:92%; padding:11px 15px}
+  .meta {gap:4px; font-size:13px}
+  .meta button {padding-block:10px}
 }
 @media (max-width:360px) {
-  #modes button span {font-size:12px}
-  #attach {display:none}
+  header {padding:0 10px 0 4px; gap:4px}
+  .status {font-size:12px}
+  #stage {padding:0 12px}
+}
+@media (max-height:780px) {
+  .landscape {height:clamp(80px,12dvh,94px); margin-bottom:12px}
+  #welcome {margin-bottom:22px}
+  header {min-height:60px}
+  .brand {height:60px}
+  #suggestions {margin-block:16px}
+  #privacy {padding-block:10px max(12px,env(safe-area-inset-bottom))}
+}
+@media (max-height:710px) {
+  .landscape {height:60px; margin-bottom:8px}
+  #welcome {padding-top:6px; margin-bottom:16px}
+  #intro {margin-top:6px}
+  #suggestions {gap:8px; margin-block:12px 0}
+  #suggestions button {padding-block:9px}
+  .tools {margin-top:8px}
+  header {min-height:54px}
+  aside {overflow:auto}
+  #chats {flex:auto; overflow:visible}
+}
+@media (max-height:600px) and (max-width:580px) {
+  .landscape {display:none}
+}
+@media (max-height:490px) {
+  .landscape {display:none}
+  .thread #composer {padding-block:8px}
+  .thread .tools {margin-top:6px}
+  .thread #privacy {padding-block:4px}
+  header {min-height:48px}
 }
 @media (prefers-reduced-motion:reduce) {
   *,*:before {animation:none!important; transition:none!important}
@@ -315,5 +351,14 @@ dialog form .actions {margin-top:14px; flex-wrap:wrap}
 .agent-trace summary {cursor:pointer; width:fit-content; color:var(--jade); font-weight:600}
 .agent-trace p {border-left:2px solid var(--line); margin-top:6px; padding-left:12px}
 
+.proposal {margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:9px; background:var(--side)}
+.proposal strong {display:block; overflow-wrap:anywhere}
+.proposal pre {max-height:260px; margin:10px 0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.5}
+.proposal .actions {margin-top:10px}
+.proposal .actions:empty {display:none}
+.proposal-note {margin-top:8px; font-size:14px; line-height:1.5; color:var(--muted)}
+.proposal-note.error {color:var(--red)}
+.proposal-note:empty {display:none}
+
 /* Public demo (ATLAS_DEMO=1) */
-.demo-note {margin:0 0 10px; padding:7px 11px; border-radius:9px; background:var(--mist); color:var(--ink); font-size:12.5px; line-height:1.45; text-align:center}
+.demo-note {flex-basis:100%; padding:7px 11px; border-radius:9px; background:var(--mist); color:var(--ink); font-size:13px; line-height:1.45; text-align:center}

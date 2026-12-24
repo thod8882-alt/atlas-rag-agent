@@ -1,6 +1,7 @@
 """An immutable parent table and a child index scoped to one document snapshot."""
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,23 +16,40 @@ from rag_agent.ranking.ranking_math import BM25
 from rag_agent.retrieval.advanced_search import bilingual_terms, reciprocal_rank_fusion
 from rag_agent.retrieval.search import LocalIndex
 
-# The original Atlas splitter already bounds sections at 1,000 characters.
-_CHILD_SIZE = 360
+from rag_agent.retrieval.context import HEADING, child_size, questions, search_units
 
 
-def hierarchy(chunks: list[Document]) -> tuple[list[Document], list[Document]]:
+def hierarchy(chunks: list[Document], *, propositions: bool | None = None,
+              augment: bool | None = None) -> tuple[list[Document], list[Document]]:
     """Keep FAQ entries and Markdown sections separate. Never cite a cut child."""
-    splitter = RecursiveCharacterTextSplitter(chunk_size=_CHILD_SIZE, chunk_overlap=60)
+    size = child_size()
+    splitter = RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=min(60, size // 4))
+    if propositions is None:
+        propositions = os.getenv("ATLAS_PROPOSITIONS") == "1"
+    if augment is None:
+        augment = os.getenv("ATLAS_QUESTION_INDEX") == "1"
     parents: list[Document] = []
     children: list[Document] = []
     for chunk in chunks:
-        for text in re.split(r"(?m)(?=^#{1,3}[ \t]+)", chunk.page_content):
-            if not text.strip():
+        blocks = ([chunk.page_content] if chunk.metadata.get("_csv")
+                  else re.split(r"(?m)(?=^#{1,6}[ \t]+)", chunk.page_content))
+        for text in blocks:
+            text = text.strip()
+            if not text:
                 continue
             key = len(parents)
-            parents.append(Document(page_content=text.strip(), metadata=chunk.metadata))
-            for piece in splitter.split_text(text):
-                children.append(Document(page_content=piece, metadata={**chunk.metadata, "_parent": key}))
+            heading = HEADING.match(text)
+            title = heading[1].strip()[:180] if heading else chunk.metadata.get("_heading", "")
+            metadata = {**chunk.metadata, "_heading": title}
+            parents.append(Document(page_content=text, metadata=metadata))
+            child = {**metadata, "_parent": key}
+            for piece in search_units(text, title, splitter, propositions=propositions):
+                children.append(Document(page_content=piece, metadata=child))
+            if augment and not metadata.get("_csv"):
+                for prompt in questions(text, title):
+                    children.append(Document(page_content=prompt, metadata={**child, "_question": True}))
+    if not children:
+        raise ValueError("No searchable statements in the selected documents.")
     return parents, children
 
 
@@ -39,6 +57,8 @@ def hierarchy(chunks: list[Document]) -> tuple[list[Document], list[Document]]:
 class AgentSource:
     """Load an interactive collection once, only after the question is clear."""
     load: Callable[[], AgentIndex]
+    cache_scope: str = ""
+    hypothetical: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,7 +74,8 @@ class AgentIndex:
     @cached_property
     def parent_keywords(self) -> BM25:
         """Build the keyword fallback only on demand, scoped to this snapshot."""
-        return BM25([bilingual_terms(doc.page_content) for doc in self.parents])
+        return BM25([bilingual_terms(doc.metadata.get("_heading", "") + " " + doc.page_content)
+                     for doc in self.parents])
 
     def fused_parents(self, hits: list[Document], question: str, seen: set[int], k: int) -> list[Document]:
         """Join rewritten child hits and original-question BM25 hits by parent ID."""

@@ -39,12 +39,12 @@ def _source_key(name: str) -> str:
     return key
 
 
-def _catalog(directory: Path) -> dict[str, Path]:
+def _catalog(directory: Path, *, omit: Path | None = None) -> dict[str, Path]:
     files: dict[str, Path] = {}
     if not directory.is_dir() or directory.is_symlink() or directory.is_junction():
         return files
     for folder, subdirs, filenames in directory.walk():
-        subdirs[:] = sorted(d for d in subdirs if not d.startswith(".")
+        subdirs[:] = sorted(d for d in subdirs if not d.startswith(".") and folder / d != omit
                             and not (folder / d).is_junction() and not (folder / d).is_symlink())
         for name in sorted(filenames):
             path = folder / name
@@ -232,9 +232,9 @@ class Library:
             docs.append(Document(page_content=text, metadata={"source": label, "kind": kind}))
         return docs
 
-    def documents(self) -> list[Document]:
-        """Every searchable source. CSV tables stay available only for analysis commands."""
-        files = self._builtins()
+    def documents(self, *, omit: Path | None = None) -> list[Document]:
+        """Read searchable sources, optionally leaving a separately indexed folder to its own search."""
+        files = self._builtins() if omit is None else _catalog(self.data_dir, omit=omit)
         docs = self._folder_documents(self.data_dir, files)
         with self._connect() as db:
             for row in db.execute("SELECT name, name_key, body, kind FROM uploads ORDER BY name_key"):
@@ -250,7 +250,11 @@ class Library:
         """Reuse type labels for unchanged files. Searches and previews always read the actual text."""
         rows: list[dict[str, Any]] = []
         labels = {}
-        for key, path in self._builtins().items():
+        from rag_agent.retrieval import open_library
+
+        indexed = open_library.listing(self.data_dir) if type(self) is Library else {}
+        files = _catalog(self.data_dir, omit=self.data_dir / open_library.FOLDER) if indexed else self._builtins()
+        for key, path in files.items():
             try:
                 info = path.stat()
                 signature = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
@@ -266,6 +270,9 @@ class Library:
                 "name": path.relative_to(self.data_dir).as_posix(), "size": info.st_size,
                 "removable": False, "kind": kind,
             })
+        rows.extend({"id": "local-" + sha256(key.encode()).hexdigest(), "name": name, "size": size,
+                     "removable": False, "kind": kind_of(name)}
+                    for key, (name, size, _) in indexed.items())
         self._listed = labels
         with self._connect() as db:
             for row in db.execute("SELECT id, name, size, kind FROM uploads ORDER BY name_key"):
@@ -273,8 +280,13 @@ class Library:
         return rows
 
     def document_text(self, name: str) -> str:
+        from rag_agent.retrieval import open_library
+
         key = _source_key(name)
-        files = self._builtins()
+        indexed = open_library.listing(self.data_dir) if type(self) is Library else {}
+        if key in indexed:
+            return open_library.preview(self.data_dir, indexed[key])
+        files = _catalog(self.data_dir, omit=self.data_dir / open_library.FOLDER) if indexed else self._builtins()
         path = files.get(key)
         if path is not None:
             return self._read_file(path)
@@ -288,24 +300,29 @@ class Library:
         return row["body"]
 
     def upload(self, name: str, content: bytes) -> dict[str, Any]:
+        with self._connect() as db:
+            # Serialize quota checks with inserts so parallel uploads cannot exceed the limit.
+            return self.insert_upload(db, name, content)
+
+    def insert_upload(self, db: sqlite3.Connection, name: str, content: bytes) -> dict[str, Any]:
+        """Add a document in the caller's transaction, starting one if needed."""
         key = _name_key(name)
         if key in self._builtins():
             raise ValueError("A built-in document already uses that filename.")
         text, kind = _extract(name, content)
         doc_id = uuid4().hex
-        with self._connect() as db:
-            # Serialize quota checks with inserts so parallel uploads cannot exceed the limit.
+        if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
-            used = db.execute("SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM uploads").fetchone()[0]
-            if used + len(text.encode("utf-8")) > MAX_LIBRARY_BYTES:
-                raise ValueError("The uploaded library is limited to 1 MiB of extracted text.")
-            try:
-                db.execute(
-                    "INSERT INTO uploads(id, name, name_key, size, body, kind) VALUES (?, ?, ?, ?, ?, ?)",
-                    (doc_id, name, key, len(content), text, kind),
-                )
-            except sqlite3.IntegrityError as exc:
-                raise ValueError("That filename already exists. Delete the old upload or rename this file.") from exc
+        used = db.execute("SELECT COALESCE(SUM(length(CAST(body AS BLOB))), 0) FROM uploads").fetchone()[0]
+        if used + len(text.encode("utf-8")) > MAX_LIBRARY_BYTES:
+            raise ValueError("The uploaded library is limited to 1 MiB of extracted text.")
+        try:
+            db.execute(
+                "INSERT INTO uploads(id, name, name_key, size, body, kind) VALUES (?, ?, ?, ?, ?, ?)",
+                (doc_id, name, key, len(content), text, kind),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("That filename already exists. Delete the old upload or rename this file.") from exc
         return {"id": doc_id, "name": name, "size": len(content), "removable": True, "kind": kind}
 
     def delete_document(self, id: str) -> bool:

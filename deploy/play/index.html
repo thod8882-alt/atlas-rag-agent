@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-backend="local">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf8f0">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Atlas · Guides and references</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./retrieval.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
+<symbol id="compass" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" stroke="currentColor" stroke-width="1.5" fill="none"/><path fill="currentColor" d="M20 0l4 15 16 5-16 4-4 16-4-16-16-4 16-5z"/><path fill="#fff7de" d="M20 8v12l-4-3m4 15V20l4 3"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<div class="brand"><svg aria-hidden="true"><use href="#compass"/></svg>Atlas<span>Field guide</span></div>
+<div class="actions">
+<button id="library" disabled><svg aria-hidden="true"><use href="#book"/></svg>Library</button>
+<button id="new-chat"><svg aria-hidden="true"><use href="#plus"/></svg>New chat</button>
+</div>
+</div></header>
+<main class="wrap">
+<div id="welcome">
+<section class="hero">
+<svg class="land" viewBox="0 0 600 240" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#234f50"/><stop offset=".5" stop-color="#799c87"/><stop offset="1" stop-color="#ffd192"/></linearGradient>
+<linearGradient id="veil"><stop stop-color="#123c39"/><stop offset=".48" stop-color="#123c39" stop-opacity="0"/></linearGradient>
+<pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="2" height="2" fill="#ffe0a0" opacity=".1"/></pattern>
+<path id="tree" d="M0 0h-4v12h-4v8h-4v8h6v8h-6v8h-5v8h8v5h-5v8h-7v8h18v18h6V73h18v-8h-7v-8h-5v-5h8v-8h-5v-8H6v-8h6v-8H8v-8H4V0Z"/>
+</defs>
+<g shape-rendering="crispEdges">
+<rect width="600" height="240" fill="url(#sky)"/><rect width="600" height="240" fill="url(#dots)"/>
+<path fill="#ffdc92" d="M340 44h40v5h12v6h8v8h6v11h5v38h-5v12h-6v8h-8v6h-12v5h-40v-5h-12v-6h-8v-8h-6v-12h-5V74h5V63h6v-8h8v-6h12z"/>
+<path fill="#ffe7b4" d="M196 90h34v-5h22v-7h26v6h16v4h46v4H196zm190-9h42v-4h35v5h-77zM130 119h155v4H130zm360-74h42v-5h21v5h30v3h-93z" opacity=".65"/>
+<path fill="#ffeeb9" d="M242 30h3v10h-3zm-4 4h11v2h-11zm51 21h3v3h-3zm106-32h3v3h-3zM162 63h3v3h-3zm280-7h3v3h-3zM515 12h2v2h-2z"/>
+<path fill="#54817a" d="M0 167h78v-40h54v-12h20v-9h10V95h10V85h13V74h13v10h10v10h10v7h12v11h13v9h18v8h17v-7h10v-11h12v-8h10v9h10v13h14v8h11v8h14v8h21v-10h14v-11h12v-9h20v-13h15V95h11V85h12v12h12v13h16v10h50v-9h25v-13h33v142H0Z"/>
+<path fill="#306563" d="M0 89h95v12h26v16h16v15h20v12h28v11h38v-8h14v-10h18v11h20v12h24v8h33v11h53v-9h16v-11h23v-10h33v-8h38v-10h33v-17h72v126H0Z"/>
+<path fill="#93ac89" d="M228 182h203v58H228z"/>
+<path fill="#fdd487" d="M330 185h47v3h-47zm15 6h40v3h-40zm-16 6h39v3h-39zm17 6h34v3h-34zm-23 6h39v3h-39zm14 8h39v3h-39z"/>
+<g fill="#1b4e49"><use href="#tree" transform="translate(275 144) scale(.56)"/><use href="#tree" transform="translate(293 165) scale(.32)"/><use href="#tree" transform="translate(431 117) scale(.65)"/><use href="#tree" transform="translate(445 123) scale(.46)"/><use href="#tree" transform="translate(561 102) scale(.85)"/></g>
+<path fill="#123c39" d="M0 103h100v10h38v17h24v12h20v16h40v12h32v10h35v5h27v6h-45v8h32v10h24v9h-16v22H0Z"/>
+<g fill="#123c39"><use href="#tree" transform="translate(178 65) scale(1.3)"/><use href="#tree" transform="translate(217 101) scale(.95)"/><use href="#tree" transform="translate(240 131) scale(.68)"/></g>
+<path fill="#193f3d" d="M463 132V83h-6v-7h14V66h9v-9h8v-7h7v7h8v9h8v10h12v7h-6v49z"/>
+<path fill="#39605a" d="M487 83h26v55h-26z"/><path fill="#173737" d="M490 54V18h3v36z"/>
+<path fill="#fa9251" d="M493 19h17v4h16l-7 6 7 6h-18v-4h-15z"/>
+<path fill="#ffd583" d="M471 90h6v13h-6zm23 0h6v13h-6zm10 0h5v13h-5z"/>
+<path fill="#0a302e" d="M600 83h-32v26h-22v14h-31v6h-54v8h-18v16h-12v14h-24v9h-14v10h22v6h-15v12h-22v14h-25v22h247z"/>
+<path fill="#24534d" d="M461 129h53v7h-53zm-18 8h34v8h-19v10h-15zm-12 20h22v8h-22zm-24 12h29v6h-29z"/>
+<g fill="#0a302e"><use href="#tree" transform="translate(580 15) scale(1.8)"/><use href="#tree" transform="translate(548 52) scale(1.15)"/><use href="#tree" transform="translate(402 146) scale(.55)"/></g>
+<path fill="#092f2c" d="M0 196h189v9h38v-5h37v11h20v10h46v8h65v11H0z"/>
+<rect width="600" height="240" fill="url(#veil)"/>
+</g></svg>
+<div class="copy"><div class="eyebrow"><span></span> Atlas library</div>
+<h1>What will you explore?</h1>
+<p id="intro">Explore the library and check the sources behind each answer.</p></div></section>
+</div>
+<section id="thread" role="log" aria-label="Conversation" aria-live="polite"></section>
+<form id="ask">
+<label class="sr" for="question">Your question</label>
+<textarea rows="2" maxlength="750" id="question" placeholder="How do I craft a bed in Minecraft?" required></textarea>
+<div class="controls"><div class="scope"><svg aria-hidden="true"><use href="#book"/></svg>
+<select aria-label="Choose a topic or game" id="scope" disabled><option value="">All sources</option></select></div>
+<span id="status" role="status">Loading guides…</span>
+<button id="send" disabled>Ask Atlas<svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+</form>
+<section id="starter"><h2>Try a question</h2><div id="examples"></div></section>
+<footer><span id="engine">Search runs in this browser.</span></footer>
+</main>
+<dialog id="shelf" aria-labelledby="shelf-title">
+<div class="dialog-bar"><h2 id="shelf-title">Source library</h2>
+<button id="close" aria-label="Close library">×</button></div>
+<div id="collections" hidden>
+<button id="references" aria-controls="catalog">References</button>
+<button id="games" aria-controls="guides">Game guides</button>
+</div>
+<section id="catalog" hidden>
+<form id="filter" role="search" aria-label="Reference library">
+<input id="library-search" type="search" aria-label="Search references" placeholder="Search references…" maxlength="100">
+<select id="library-topic" aria-label="Filter references by topic"><option value="">All topics</option></select>
+<button type="submit">Search</button>
+</form>
+<div id="paging">
+<span id="matches" role="status"></span>
+<button id="previous" disabled>Previous</button><button id="next" disabled>Next</button>
+</div>
+<div id="library-results"></div>
+</section>
+<section id="guides"><div id="books"></div><div id="pages"></div></section>
+<section id="evidence" hidden aria-label="Cited passage"></section>
+</dialog>
+</body></html>

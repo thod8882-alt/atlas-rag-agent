@@ -1,5 +1,7 @@
 # How Atlas works
 
+For a one-page picture, see the [workflow map](WORKFLOW_MAP.md).
+
 Atlas has three conversation sources and a separate Windows file search. **Chat** asks a language model to write an answer. **My files** and **LangChain** retrieve text first and quote evidence from the selected collection. **This PC** searches configured drives locally in a tab opened by the Windows launcher.
 
 Use this page to trace a question, understand what gets saved and choose a command. The [component reference](COMPONENTS.md) maps each stage to source files, HTTP routes, settings and stored data. See the [README](../README.md) for installation.

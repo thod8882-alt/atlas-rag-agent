@@ -44,7 +44,7 @@ PUBLIC_SOURCES: dict[str, str] = {
 }
 ALLOWED_COMMANDS = frozenset({"help", "atlas"})
 # Routes anonymous visitors may never reach. Matched on the path, before any parsing.
-BLOCKED_PREFIXES = ("/api/pc/", "/api/feedback", "/api/memory", "/api/review", "/api/metrics")
+BLOCKED_PREFIXES = ("/api/pc/", "/api/feedback", "/api/memory", "/api/review", "/api/metrics", "/api/actions")
 SESSION_HEADER = "x-atlas-session"
 UNAVAILABLE = "This isn't available in the public demo."
 current_session: ContextVar[str | None] = ContextVar("atlas_demo_session", default=None)
@@ -423,12 +423,12 @@ def prepare(target: Path, root: Path = ROOT) -> list[str]:
 def build_index(config: Settings) -> int:
     """Build the search index ahead of the first visitor (used while building the image)."""
     from rag_agent.assistant.chat import index_path
-    from rag_agent.retrieval.indexing import build_vector_store, split_docs
+    from rag_agent.retrieval.indexing import agent_chunks, build_vector_store
 
     store = DemoLibrary(config)
     docs = store.documents()
     model = os.getenv("EMBEDDING_MODEL", "bge-m3")
-    build_vector_store(split_docs(docs), cache_file=index_path(store, "local"), model=model, agentic=True)
+    build_vector_store(agent_chunks(docs, model), cache_file=index_path(store, "local"), model=model, agentic=True)
     return len(docs)
 
 

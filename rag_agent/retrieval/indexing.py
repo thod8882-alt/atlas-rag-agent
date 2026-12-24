@@ -99,6 +99,14 @@ def split_docs(docs: list[Document]) -> list[Document]:
     return splitter.split_documents(sections)
 
 
+def agent_chunks(docs: list[Document], model: str) -> list[Document]:
+    """Keep section context across both standard and semantic parent boundaries."""
+    from rag_agent.retrieval.context import sections
+    from rag_agent.retrieval.advanced_search import semantic_chunk
+    context = sections(docs)
+    return semantic_chunk(context) if model in MODES else split_docs(context)
+
+
 def build_vector_store(
     chunks: list[Document], *, cache_file: Path | None = None, model: str | None = None,
     agentic: bool = False,

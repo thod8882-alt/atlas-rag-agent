@@ -4,6 +4,10 @@ Use [How Atlas works](WORKFLOW.md) for an end-to-end walkthrough or jump to an i
 
 [Entry points](#entry-points) · [Runtime modules](#runtime-modules) · [Search methods](#search-methods) · [HTTP routes](#http-routes) · [Configuration](#configuration) · [Stored data](#stored-data) · [Training and evaluation](#training-and-evaluation) · [Tests](#tests)
 
+## Public reference service
+
+The [developer map](REPOSITORY.md) separates the public FastAPI app in [deploy/online.py](../deploy/online.py) from the personal routes below. The public app exposes health and source counts at `GET /api/health`, bounded browsing at `GET /api/library` and question answering at `POST /api/ask`. The [same offline index](../rag_agent/retrieval/reference.py) answers personal `/reference` commands. [Collection details](../public_sources/README.md) cover attribution, licenses and limits.
+
 ## Entry points
 
 | File | Role |
@@ -79,6 +83,12 @@ The [retrieval modules](../rag_agent/retrieval/) call the [security checks](../r
 | [static/style.css](../rag_agent/web/static/style.css) | Layout, visual states, responsive navigation and dialog styles. |
 | [static/manifest.webmanifest](../rag_agent/web/static/manifest.webmanifest) | Defines the installable progressive web app (PWA), its root scope, standalone window and [SVG](../rag_agent/web/static/icon.svg), [192 px](../rag_agent/web/static/icon-192.png) and [512 px](../rag_agent/web/static/icon-512.png) icons. |
 | [static/sw.js](../rag_agent/web/static/sw.js) | Service worker for the [cached interface](WORKFLOW.md#install-the-web-app). Registers at the root so the home page can open from cache when the server is unavailable. |
+
+### Telegram and Redis
+
+[The private bot](../rag_agent/integrations/telegram.py) connects to the existing FastAPI routes from a separate process. [The optional Redis cache](../rag_agent/integrations/cache.py) can reuse verified quote positions after grading. `GET /api/metrics` includes `quote_cache.enabled` and, when enabled, `ttl` in seconds plus process-level `hits`, `misses`, `writes` and `errors`. The `cache_hit` trace step means Atlas verified cached spans against the current evidence.
+
+See [setup and data handling](../docs/TELEGRAM.md) for the owner check, bot commands and cache configuration.
 
 ## Search methods
 
@@ -182,7 +192,8 @@ The worker keeps one version per file path in `atlas-shell-v1` and removes older
 | POST | `/api/feedback/{key}/approve` | Approves an unchanged, searchable local source correction |
 | DELETE | `/api/feedback/{key}` | Removes the current review |
 | GET | `/api/memory` | Saved notes, newest first |
-| POST | `/api/memory` | `source` of `local` or `web` and a `text` note. Returns its ID. |
+| POST | `/api/actions/{id}/approve` or `/discard` | Decides a [Chat proposal](HARNESS.md#saving-with-approval) once |
+| POST | `/api/memory` | `source` of `general`, `local` or `web` and a `text` note. Returns its ID. |
 | DELETE | `/api/memory/{key}` | Removes a note |
 
 ### Private PC requests

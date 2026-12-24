@@ -1,0 +1,78 @@
+{
+  "Technology": [
+    "Algorithm", "Artificial intelligence", "Cloud computing", "Computer",
+    "Computer graphics", "Computer network", "Computer programming", "Computer science",
+    "Computer vision", "Data science", "Data structure", "Database",
+    "Deep learning", "Electric motor", "Information retrieval", "Integrated circuit",
+    "Internet", "Large language model", "Linux", "Machine learning",
+    "Microprocessor", "Natural language processing", "Open-source software", "Operating system",
+    "Optical fiber", "Personal computer", "Printing press", "Programming language",
+    "Python (programming language)", "Relational database", "Robotics", "Search engine",
+    "Semiconductor", "Software engineering", "Solar cell", "SQL",
+    "Transistor", "Virtual reality", "Web browser", "World Wide Web"
+  ],
+  "Space": [
+    "Andromeda Galaxy", "Asteroid", "Astronomical unit", "Astronomy",
+    "Big Bang", "Black hole", "Comet", "Dwarf planet",
+    "Earth", "Exoplanet", "Galaxy", "Hubble Space Telescope",
+    "International Space Station", "James Webb Space Telescope", "Jupiter", "Light-year",
+    "Lunar eclipse", "Mars", "Mercury (planet)", "Meteor shower",
+    "Milky Way", "Moon", "Nebula", "Neptune",
+    "Orbit", "Pluto", "Saturn", "Solar eclipse",
+    "Solar System", "Space exploration", "Star", "Sun",
+    "Supernova", "Telescope", "Uranus", "Venus"
+  ],
+  "Science": [
+    "Algebra", "Arithmetic", "Atom", "Biodiversity",
+    "Biology", "Calculus", "Carbon", "Chemical element",
+    "Chemistry", "Cloud", "Ecosystem", "Electricity",
+    "Energy", "Experiment", "Geology", "Geometry",
+    "Gravity", "Hydrogen", "Light", "Magnetism",
+    "Mathematics", "Molecule", "Number", "Oceanography",
+    "Optics", "Oxygen", "Periodic table", "Photosynthesis",
+    "Physics", "Plate tectonics", "Prime number", "Probability",
+    "Rain", "Rainbow", "Science", "Scientific method",
+    "Snow", "Sound", "Statistics", "Thermodynamics",
+    "Volcano", "Water", "Water cycle"
+  ],
+  "Geography": [
+    "Africa", "Amazon rainforest", "Amazon River", "Antarctica",
+    "Arctic Ocean", "Asia", "Atlantic Ocean", "Australia",
+    "Brazil", "Canada", "Continent", "Egypt",
+    "Europe", "France", "Geography", "Great Barrier Reef",
+    "Hanoi", "Himalayas", "Ho Chi Minh City", "India",
+    "Indian Ocean", "Indonesia", "Italy", "Japan",
+    "London", "Mediterranean Sea", "Mekong", "Mexico",
+    "Mount Everest", "New Zealand", "Nile", "North America",
+    "Pacific Ocean", "Paris", "Sahara", "Singapore",
+    "South America", "South Korea", "Thailand", "Tokyo",
+    "Vietnam"
+  ],
+  "Education": [
+    "Distance education", "Education", "Higher education", "History of education",
+    "Learning", "Library", "Mathematics education", "Museum",
+    "Pedagogy", "Primary education", "School", "Secondary education",
+    "University"
+  ],
+  "Video games": [
+    "Adventure game", "Arcade video game", "Esports", "Game design",
+    "Game engine", "Gameplay", "History of video games", "Indie game",
+    "Level design", "Minecraft", "Multiplayer video game", "Non-player character",
+    "Open world", "Platformer", "Puzzle video game", "Role-playing video game",
+    "Sandbox game", "Simulation video game", "Stardew Valley", "Strategy video game",
+    "Terraria", "Video game", "Video game console", "Video game design",
+    "Video game development", "Video game genre"
+  ],
+  "History": [
+    "Ancient Egypt", "Ancient history", "Ancient Rome", "Archaeology",
+    "Bronze Age", "History", "History of aviation", "History of computing hardware",
+    "History of mathematics", "History of science", "History of the Internet", "History of Vietnam",
+    "History of writing", "Indus Valley Civilisation", "Industrial Revolution", "Iron Age",
+    "Mesopotamia", "Middle Ages", "Renaissance", "Roman Empire",
+    "Silk Road"
+  ],
+  "Landmarks": [
+    "Angkor Wat", "Colosseum", "Eiffel Tower", "Golden Gate Bridge",
+    "Great Pyramid of Giza", "Great Wall of China", "Sydney Opera House", "Taj Mahal"
+  ]
+}

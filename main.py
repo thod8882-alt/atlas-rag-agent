@@ -133,6 +133,10 @@ def main() -> int:
             if args.source == "general":
                 mode = ("General chat sends your question and up to three recent turns to Gemini."
                         if gemini.general_configured() else "General chat needs Gemini. Calculations work offline.")
+                from rag_agent.harness import loop, tools
+                if loop.enabled():
+                    mode += (" Tool results and passages from your files are sent too." if tools.files_allowed()
+                             else " Tool results are sent too. Your files are not.")
             else:
                 mode = {
                     "gemini": "Questions and relevant passages go to Gemini.",
@@ -172,7 +176,11 @@ def main() -> int:
         model = os.getenv("EMBEDDING_MODEL", LOCAL_EMBEDDING_MODEL)
         from rag_agent.retrieval.advanced_search import semantic_chunk
         from rag_agent.ranking.neural import MODES
-        chunks = semantic_chunk(docs) if model in MODES else split_docs(docs)
+        if args.stage in {"agent", "offline"}:
+            from rag_agent.retrieval.indexing import agent_chunks
+            chunks = agent_chunks(docs, model)
+        else:
+            chunks = semantic_chunk(docs) if model in MODES else split_docs(docs)
         if not chunks:
             raise ValueError("No chunks created.")
         print("Chunks:", len(chunks))

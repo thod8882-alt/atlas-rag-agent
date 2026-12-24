@@ -179,6 +179,7 @@ class DemoServerTests(unittest.TestCase):
         for method, path in (("POST", "/api/documents"), ("DELETE", "/api/documents/abc"),
                              ("GET", "/api/pc/status"), ("POST", "/api/pc/unlock"), ("POST", "/api/pc/ask"),
                              ("POST", "/api/feedback"), ("GET", "/api/memory"), ("POST", "/api/memory"),
+                             ("POST", "/api/actions/x/approve"),
                              ("GET", "/api/review"), ("GET", "/api/metrics")):
             with self.subTest(path=path, method=method):
                 response = client.request(method, path, json={} if method == "POST" else None)

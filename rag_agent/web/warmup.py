@@ -61,21 +61,21 @@ class Warmup:
         """Build or load the My files index, its query encoder and the cross-encoder."""
         from rag_agent.assistant.chat import index_path
         from rag_agent.ranking.neural import MODES
-        from rag_agent.retrieval import cross_encoder
-        from rag_agent.retrieval.indexing import build_vector_store, split_docs
+        from rag_agent.retrieval import cross_encoder, open_library
+        from rag_agent.retrieval.indexing import agent_chunks, build_vector_store
 
         start = perf_counter()
         state = "ready"
         try:
-            docs = store.documents()
+            docs = open_library.candidates(store)
             # Graph and neural modes build their own index on first use; warm the default only.
             if docs and model not in MODES:
                 cache = index_path(store, "local")
-                index = build_vector_store(split_docs(docs), cache_file=cache, model=model, agentic=True)
+                index = build_vector_store(agent_chunks(docs, model), cache_file=cache, model=model, agentic=True)
                 # Warm-up runs outside the write lock. If a document was added or deleted during
                 # the build, the cache just written describes the old library: remove it, so a
                 # deleted document's vectors never stay on disk. The next question rebuilds it.
-                if _fingerprint(store.documents()) != _fingerprint(docs):
+                if _fingerprint(open_library.candidates(store)) != _fingerprint(docs):
                     cache.unlink(missing_ok=True)
                 index.search_with_confidence("warm up", 1)
             if cross_encoder.enabled():

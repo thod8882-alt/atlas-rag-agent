@@ -111,8 +111,10 @@ _FIELDS = (
 # about something that is in the library (a city, a painting, a setting) but asks for a fact the
 # library does not hold (its population, its painter, how to raise its limit) gets the entity's
 # description quoted. Questions and evidence are compared after plain(), so Vietnamese has no accents.
-_NUMBER = (r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty"
-           r"|hundred|thousand|million|billion|dozen|single|both|unlimited|free|trieu|ty|nghin|ngan|tram|mien phi)\b")
+_NUMBER_WORD = (r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty"
+                r"|hundred|thousand|million|billion|dozen|single|both|unlimited|trieu|nghin|ngan)\b")
+# Keep the broader cues for general attributes. "Công ty" and "trạm" alone are not counts.
+_NUMBER = rf"\d|{_NUMBER_WORD}|\b(?:ty|tram|free|mien phi)\b"
 _LANGUAGES = (r"\b(?:languages?|ngon ngu|tieng|english|vietnamese|french|german|spanish|portuguese|chinese|mandarin"
               r"|japanese|korean|italian|russian|arabic)\b")
 _ATTRIBUTES = (
@@ -204,6 +206,52 @@ def _matches_schedule(question: str, evidence: str) -> bool:
     return not (end and not start) if wants_open else not (start and not end)
 
 
+_COUNT_REQUEST = re.compile(r"\b(?:how many|number of|bao nhieu|so luong) (?=\w|%)")
+_UNIT = re.compile(
+    r"(?P<duration>(?:(?:paid|business|working|calendar|vacation|sick) ){0,2}(?:milliseconds?|seconds?|minutes?|hours?|"
+    r"days?|weeks?|months?|years?|giay|phut|gio|ngay|tuan|thang|nam|thoi gian))\b"
+    r"|(?P<storage>(?:[kmgt]i?b|(?:kilo|mega|giga|tera)?bytes?))\b"
+    r"|(?P<length>(?:mm|cm|km|(?:milli|centi|kilo)?met(?:er|re)s?|miles?|met))\b"
+    r"|(?P<mass>(?:[km]?g|(?:kilo|milli)?grams?|pounds?|lbs?))\b"
+    r"|(?P<price>(?:usd|vnd|dollars?|euros?|dong|tien))\b"
+    r"|(?P<percent>%|(?:per ?cent|phan tram)\b)"
+    r"|(?P<characters>characters?|ky tu)\b|(?P<words>words?)\b|(?P<pages>(?:pdf )?pages?|trang)\b"
+)
+_DECIMAL = r"\d+(?:[.,]\d+)*"
+_AMOUNT = re.compile(
+    rf"(?P<clock>\b\d{{1,2}}:\d{{2}}\b)|(?P<price>[$€£₫]\s*{_DECIMAL})"
+    rf"|(?<!\w){_DECIMAL}(?:\s*[-–—]\s*{_DECIMAL})?|{_NUMBER_WORD}(?:[ -]{_NUMBER_WORD})*"
+)
+
+
+def _matches_quantity(question: str, evidence: str) -> bool:
+    """A size per item, a clock time or a digit in an ID cannot establish an item count."""
+    request = _COUNT_REQUEST.search(question)
+    if not request:
+        return True
+    unit = _UNIT.match(question, request.end())
+    wanted = unit.lastgroup if unit else None
+    if wanted == "price" and re.search(r"\b(?:free|mien phi)\b", evidence):
+        return True
+    for amount in _AMOUNT.finditer(evidence):
+        if amount.lastgroup == "clock":
+            continue
+        if amount.lastgroup == "price":
+            if wanted == "price":
+                return True
+            continue
+        # Check each amount separately so "four files of 20 MB" supports both questions.
+        tail = evidence[amount.end():]
+        measure = _UNIT.match(tail.lstrip(" -–—"))
+        if measure:
+            if measure.lastgroup == wanted:
+                return True
+        # An FAQ can give just the number. Don't let the next sentence change that.
+        elif not re.match(r"\w", tail) and (not wanted or re.match(r"$|[.!?](?: |$)", tail)):
+            return True
+    return False
+
+
 def answers_field(question: str, evidence: str) -> bool:
     if not question:
         return True
@@ -211,7 +259,7 @@ def answers_field(question: str, evidence: str) -> bool:
     if any(re.search(pattern, q) and not re.search(required, e)
            for pattern, required in _REQUIRED + _FIELDS + _ATTRIBUTES):
         return False
-    if not _matches_schedule(q, e):
+    if not _matches_quantity(q, e) or not _matches_schedule(q, e):
         return False
     requested = _weekdays(question)
     if not requested or re.search(r"\b(?:daily|every day|hang ngay|moi ngay)\b", e):
@@ -223,6 +271,7 @@ def answers_field(question: str, evidence: str) -> bool:
 class Passage:
     source: str
     text: str
+    heading: str = ""  # Original section metadata. Never included in a verifiable span.
 
 
 _PASSAGE_LIMIT = 1200
@@ -245,7 +294,9 @@ def passages(question: str, docs: list[Document]) -> list[Passage]:
             text = text[:max((m.end() for m in ends), default=0)].rstrip()
         if not text or not safe_text(text) or not safe_text(source) or not answers_field(question, text):
             continue
-        options.append(Passage(source, text))
+        heading = doc.metadata.get("_heading", "")
+        if isinstance(heading, str) and (not heading or safe_text(heading)):
+            options.append(Passage(source, text, heading))
     return options
 
 
@@ -290,7 +341,8 @@ def extract(part: str, choices: list[Passage]) -> Passage | None:
     keywords.update(en for local, en in aliases if local in q)
     best, selected = 0.0, None
     for i, evidence in enumerate(choices):
-        for sentence in re.split(r"(?<=[.!?])\s+|\n{2,}", evidence.text):
+        body = re.sub(r"\A(?:#{1,6}[ \t]+[^\n]*\n)+", "", evidence.text)
+        for sentence in re.split(r"(?<=[.!?])\s+|\n{2,}", body):
             sentence = sentence.strip()
             if sentence.startswith("#"):
                 continue

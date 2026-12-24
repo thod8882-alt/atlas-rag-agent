@@ -158,7 +158,9 @@ def lookup(part: Part, store: Search) -> Part:
 
 def request_quotes(pending: list[Part], system: str = PROMPT) -> str:
     payload = [{"part": p.number, "question": p.question,
-                "passages": [s.text for s in p.candidates]} for p in pending]
+                "passages": [s.text for s in p.candidates],
+                **({"section_titles": [s.heading for s in p.candidates]}
+                   if any(s.heading for s in p.candidates) else {})} for p in pending]
     return gemini.generate(json.dumps(payload, ensure_ascii=False), system=system)
 
 
@@ -229,7 +231,7 @@ def sentence_scores(question: str, candidates: list[Passage]) -> list[tuple[Pass
             if alias and alias["term"] in defined:
                 continue
             if verify_quote(question, [passage], 0, sentence.text) and all(sentence != o for o, _ in options):
-                heading = _heading(passage.text, sentence.text)
+                heading = _heading(passage.text, sentence.text) or passage.heading
                 text = f"{heading}\n{sentence.text}" if heading else sentence.text
                 extra = aliases.get(sentence.text.split(":", 1)[0]) if ":" in sentence.text else None
                 options.append((sentence, f"{text}\n{extra}" if extra else text))
